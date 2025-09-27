@@ -1,0 +1,41 @@
+import chromadb
+from sentence_transformers import SentenceTransformer
+
+PERSIST_DIRECTORY = "chroma_db"
+EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+COLLECTION_NAME = "nutrimind_knowledge"
+
+print("Carregando o modelo de embedding para a ferramenta de busca...")
+embedding_model = SentenceTransformer(EMBEDDING_MODEL)
+print("Modelo carregado.")
+
+def query_nutrition_database(query: str) -> str:
+    """
+    Consulta a base de dados de nutrição para encontrar informações relevantes
+    sobre alimentos, nutrientes, receitas, modo de preparo de alimentos, dietas ou condições de saúde. Use esta ferramenta
+    para obter contexto antes de responder a perguntas do usuário.
+    """
+    print(f"Recebida a consulta para a base de conhecimento: '{query}'")
+    
+    try:
+        client = chromadb.PersistentClient(path=PERSIST_DIRECTORY)
+        collection = client.get_collection(name=COLLECTION_NAME)
+
+        query_embedding = embedding_model.encode([query]).tolist()
+
+        results = collection.query(
+            query_embeddings=query_embedding,
+            n_results=6
+        )
+
+        if results and results.get('documents') and results['documents']:
+            context = "\n".join(doc for docs in results['documents'] for doc in docs)
+            print(f"Contexto encontrado:\n---\n{context}\n---")
+            return context
+        else:
+            print("Nenhum contexto relevante encontrado.")
+            return "Nenhuma informação relevante foi encontrada na base de conhecimento."
+
+    except Exception as e:
+        print(f"Erro ao consultar o ChromaDB: {e}")
+        return f"Ocorreu um erro ao tentar acessar a base de conhecimento: {e}"
