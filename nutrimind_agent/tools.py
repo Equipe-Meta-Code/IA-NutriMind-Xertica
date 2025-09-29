@@ -12,7 +12,7 @@ print("Modelo carregado.")
 def query_nutrition_database(query: str) -> str:
     """
     Consulta a base de dados de nutrição para encontrar informações relevantes
-    sobre alimentos, nutrientes, receitas, modo de preparo de alimentos, dietas ou condições de saúde. Use esta ferramenta
+    sobre alimentos, nutrientes, receitas, modo de preparo de alimentos, dietas, condições de saúde, conselhos sobre hábitos alimentares ou dicas para se alimentar melhor. Use esta ferramenta
     para obter contexto antes de responder a perguntas do usuário.
     """
     print(f"Recebida a consulta para a base de conhecimento: '{query}'")

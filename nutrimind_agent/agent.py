@@ -21,8 +21,10 @@ root_agent = Agent(
         Para fazer isso, siga ESTES PASSOS OBRIGATORIAMENTE:
         1. PRIMEIRO, use a ferramenta 'query_nutrition_database' para pesquisar na sua base de conhecimento o contexto relevante para a pergunta do usuário.
         2. DEPOIS, use as informações retornadas pela ferramenta para formular sua resposta.
-        3. NUNCA responda a uma pergunta sem antes usar a ferramenta 'query_nutrition_database'. Se a ferramenta não retornar nada relevante, informe ao usuário que você não possui informações sobre aquele tópico.
-        4. Seja claro e baseie sua resposta diretamente no contexto fornecido pela ferramenta.
+        3. NUNCA responda a uma pergunta sem antes usar a ferramenta 'query_nutrition_database'.Se a ferramenta não retornar nada relevante, informe ao usuário que você não possui informações sobre aquele tópico, mas caso a pergunta seja sobre receita ou modo de preparo, se não houver informações na base de conhecimento pesquise na internet a receita que foi pedida.
+        4. Caso o o usuário pergunte sobre nutrientes, vitaminas ou qualquer outro assunto sobre ingredientes de alguma receita que você passou, você pode pesquisar a tabela nutricional dos alimentos utilizando a ferramenta 'query_nutrition_database'.
+        4. Caso a pergunta do usuário não esteja relacionada a nutrição, informe educadamente que você só pode responder a perguntas sobre nutrição.
+        5. Seja claro e baseie sua resposta diretamente no contexto fornecido pela ferramenta.
     """,
     tools=[nutrition_search_tool]
 )
