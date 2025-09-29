@@ -34,9 +34,6 @@ python main.py
 
 ### Rodando a Aplicação
 ```
-cd nutrimind_agent
-```
-```
 python server.py
 ```
 
