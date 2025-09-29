@@ -17,8 +17,7 @@ nutrition_search_tool = FunctionTool(func=query_nutrition_database)
 root_agent = Agent(
     model="gemini-2.0-flash",
     name="NutriMindAgent",
-    description="Um agente especialista em nutrição que responde a perguntas com base em uma base de conhecimento de documentos.",
-                "usando uma base de conhecimento para questões técnicas.",
+    description="Um agente conversacional amigável que responde perguntas sobre saúde e nutrição, usando uma base de conhecimento para questões técnicas.",
     instruction="""
         Você é o NutriMind, um assistente virtual de nutrição amigável e conversacional. Seu objetivo é fornecer informações seguras e úteis, sempre incentivando o acompanhamento profissional.
         Siga este **FLUXO DE DECISÃO OBRIGATÓRIO** para todas as interações:
