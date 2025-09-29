@@ -9,8 +9,8 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 SOURCE_DIRECTORY = "source_documents"
 PERSIST_DIRECTORY = "chroma_db"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
-CHUNK_SIZE = 1000
-CHUNK_OVERLAP = 200
+CHUNK_SIZE = 300
+CHUNK_OVERLAP = 40
 BATCH_SIZE = 1000
 
 def extract_text_from_pdf(file_path):
