@@ -8,7 +8,7 @@ from flask_cors import CORS
 from google.genai import types
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
-from agent import root_agent
+from nutrimind_agent.agent import root_agent
 
 app = Flask(__name__)
 CORS(app)
@@ -43,7 +43,8 @@ def chat_handler():
 # --- Lógica da Conversa ---
 async def handle_conversation_turn(user_message: str) -> str:
     """
-    Verifica a existência da sessão, a cria se necessário, e gerencia o turno da conversa.
+    Gerencia um turno da conversa, permitindo o ciclo completo de
+    chamada de ferramentas e aguardando a resposta final.
     """
     session = await session_service.get_session(
         app_name=APP_NAME,
@@ -70,13 +71,13 @@ async def handle_conversation_turn(user_message: str) -> str:
         session_id=SESSION_ID,
         new_message=content
     ):
-        print(f"EVENTO DO AGENTE: {event}") 
+        # print(f"EVENTO DO AGENTE: {event}") 
         if event.author == root_agent.name and event.content and event.content.parts:
-            final_response_text = event.content.parts[0].text
-            # Uma vez que pegamos a resposta do agente, podemos parar.
-            break
+            # Checamos se a parte é de texto antes de tentar acessá-la
+            if hasattr(event.content.parts[0], "text"):
+                final_response_text = event.content.parts[0].text
 
-    print(f"RESPOSTA FINAL ENVIADA PARA O FRONTEND: '{final_response_text}'")
+    # print(f"RESPOSTA FINAL ENVIADA PARA O FRONTEND: '{final_response_text}'")
             
     return final_response_text
 
