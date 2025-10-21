@@ -7,7 +7,8 @@ from google.adk.agents import Agent
 
 from .specialists import (
     query_agent,
-    small_talk_agent
+    small_talk_agent,
+    recipe_agent
 )
 
 load_dotenv()
@@ -27,6 +28,7 @@ root_agent = Agent(
     
     - Use 'QueryAgent' para perguntas de fatos (ex: "O que é...?", "Quantas calorias...").
     - Use 'SmallTalkAgent' para todo o resto (ex: "oi", "tudo bem?", "obrigado", "quem é você?").
+    - Use 'RecipeAgent' para pedidos de receitas ou sugestões de refeições (ex: "me dê ideias para o almoço", "me passe uma receita de frango a parmegiana", "como fazer hamburguer caseiro?").
     
     - Após o especialista responder, leia a resposta e reformule se necessário para deixá-la mais fluida.
     - Entregue ao usuário a versão final da resposta.
@@ -37,6 +39,7 @@ root_agent = Agent(
     
     sub_agents=[
         query_agent,
-        small_talk_agent
+        small_talk_agent,
+        recipe_agent
     ]
 )
