@@ -9,7 +9,7 @@ from flask_cors import CORS
 from google.genai import types
 from google.adk.runners import Runner
 from google.adk.sessions import DatabaseSessionService
-from nutrimind_agent.agent import root_agent
+from nutrimind_agent.root_agent import root_agent
 
 app = Flask(__name__)
 CORS(app)
@@ -84,17 +84,20 @@ async def handle_conversation_turn(user_message: str, health_profile: dict, user
     content = types.Content(role='user', parts=[types.Part(text=prompt_for_agent)])
     final_response_text = "O agente não produziu uma resposta final."
 
-    # executa o agente 
+    #print("Executando o Runner (aguardando eventos)...")
     async for event in runner.run_async(
         user_id=user_id, session_id=session_id, new_message=content
     ):
-        if event.author == root_agent.name and event.content and event.content.parts:
-            # Checamos se a parte é de texto antes de tentar acessá-la
+        
+        #print(f"Evento recebido: Autor='{event.author}', Conteúdo='{event.content.parts}'")
+
+        if event.content and event.content.parts:
+            # Verificamos se a primeira parte é texto.
             if hasattr(event.content.parts[0], "text"):
                 final_response_text = event.content.parts[0].text
-
-    # print(f"RESPOSTA FINAL ENVIADA PARA O FRONTEND: '{final_response_text}'")
+                #print(f"Resposta de texto capturada: '{final_response_text}'")
             
+    #print(f"RESPOSTA FINAL ENVIADA PARA O FRONTEND: '{final_response_text}'")
     return final_response_text
 
 if __name__ == '__main__':
