@@ -2,3 +2,4 @@
 /venv
 nutrimind_agent/.env
 sessions.db 
+__pycache__/
