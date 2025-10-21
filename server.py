@@ -8,12 +8,15 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from google.genai import types
 from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
+from google.adk.sessions import DatabaseSessionService
 from nutrimind_agent.agent import root_agent
 
 app = Flask(__name__)
 CORS(app)
-session_service = InMemorySessionService()
+
+DATABASE_URL = "sqlite:///sessions.db"
+session_service = DatabaseSessionService(db_url=DATABASE_URL)  
+
 runner = Runner(
     agent=root_agent,
     session_service=session_service,
@@ -25,17 +28,17 @@ APP_NAME = "nutrimind_app"
 @app.route('/api/chat', methods=['POST'])
 def chat_handler():
     data = request.get_json()
-    
-    # espera o payload vindo do orquestrador Java
-    if not data or 'userMessage' not in data or 'healthProfile' not in data:
-        return jsonify({'error': 'As chaves "userMessage" e "healthProfile" são obrigatórias.'}), 400
-    
+    if not data or 'userMessage' not in data or 'healthProfile' not in data or 'sessionId' not in data:
+        return jsonify({'error': 'As chaves "userMessage", "healthProfile" e "sessionId" são obrigatórias.'}), 400
+
     user_message = data['userMessage']
     health_profile = data['healthProfile']
-    
+    session_id = data['sessionId']
+    user_id = data.get('userId', 'default_user')
+
     try:
         response_text = asyncio.run(
-            handle_conversation_turn(user_message, health_profile)
+            handle_conversation_turn(user_message, health_profile, user_id, session_id)
         )
         return jsonify({'reply': response_text})
     except Exception as e:
@@ -44,43 +47,44 @@ def chat_handler():
         traceback.print_exc()
         return jsonify({'error': 'Ocorreu um erro interno no servidor.'}), 500
 
-# --- Lógica da Conversa ---
-async def handle_conversation_turn(user_message: str, health_profile: dict) -> str:
-    """
-    Orquestra um turno da conversa: injeta o contexto recebido e executa o agente.
-    """
-    if health_profile:
-        health_profile_context = json.dumps(health_profile, indent=2, ensure_ascii=False) # converte o dicionário do perfil de saúde para uma string json formatada para o prompt
-    else:
-        health_profile_context = "Nenhum perfil de saúde encontrado para este usuário."
-
-    # monta prompt para o agente
-    prompt_for_agent = f"""
-    --- INÍCIO DO PERFIL DE SAÚDE DO USUÁRIO ---
-    {health_profile_context}
-    --- FIM DO PERFIL DE SAÚDE DO USUÁRIO ---
-
-    PERGUNTA DO USUÁRIO: "{user_message}"
-    """
-    
-    print(f"Enviando o seguinte prompt para o agente:\n{prompt_for_agent}")
-    
-    user_id = "orchestrated_user" 
-    session_id = "single_turn_session"
-
+async def handle_conversation_turn(user_message: str, health_profile: dict, user_id: str, session_id: str) -> str:
+    # obtém ou cria sessão
     session = await session_service.get_session(
         app_name=APP_NAME, user_id=user_id, session_id=session_id
     )
     if session is None:
-        await session_service.create_session(
+        print(f"Criando nova sessão no DB: {session_id}")
+        session = await session_service.create_session(
             app_name=APP_NAME, user_id=user_id, session_id=session_id
         )
 
-    # prepara a mensagem no formato do adk
+    current_health_profile = session.state.get('user:health_profile', {})
+    
+    if health_profile:
+        current_health_profile.update(health_profile)
+        session.state['user:health_profile'] = current_health_profile
+        await session.save() 
+
+    profile_as_text = "Nenhum perfil fornecido."
+    if current_health_profile:
+        profile_as_text = json.dumps(current_health_profile, ensure_ascii=False, indent=2)
+
+    prompt_for_agent = f"""
+    --- INÍCIO DO CONTEXTO DO USUÁRIO ---
+    PERFIL DE SAÚDE ATUAL:
+    {profile_as_text}
+    --- FIM DO CONTEXTO DO USUÁRIO ---
+
+    PERGUNTA DO USUÁRIO: "{user_message}"
+    """
+
+    print(f"Recebido da Sessão: {session_id} | Usuário: {user_id}")
+    print(f"Enviando o seguinte prompt para o agente:\n{prompt_for_agent}")
+
     content = types.Content(role='user', parts=[types.Part(text=prompt_for_agent)])
     final_response_text = "O agente não produziu uma resposta final."
 
-    # executa o agente com o prompt já enriquecido com o perfil de saúde
+    # executa o agente 
     async for event in runner.run_async(
         user_id=user_id, session_id=session_id, new_message=content
     ):
