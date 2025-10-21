@@ -70,12 +70,10 @@ async def handle_conversation_turn(user_message: str, health_profile: dict, user
         profile_as_text = json.dumps(current_health_profile, ensure_ascii=False, indent=2)
 
     prompt_for_agent = f"""
-    --- INÍCIO DO CONTEXTO DO USUÁRIO ---
-    PERFIL DE SAÚDE ATUAL:
-    {profile_as_text}
-    --- FIM DO CONTEXTO DO USUÁRIO ---
+    Usuário ID: {user_id}
+    Mensagem: "{user_message}"
 
-    PERGUNTA DO USUÁRIO: "{user_message}"
+    Se necessário, use a função get_user_health_profile('{user_id}') para obter o perfil de saúde antes de responder.
     """
 
     print(f"Recebido da Sessão: {session_id} | Usuário: {user_id}")
