@@ -1,4 +1,4 @@
 /chroma_db
 /venv
 nutrimind_agent/.env
-sessions.db
+sessions.db 
