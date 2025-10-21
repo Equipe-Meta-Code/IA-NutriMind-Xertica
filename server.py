@@ -58,16 +58,9 @@ async def handle_conversation_turn(user_message: str, health_profile: dict, user
             app_name=APP_NAME, user_id=user_id, session_id=session_id
         )
 
-    current_health_profile = session.state.get('user:health_profile', {})
-    
-    if health_profile:
-        current_health_profile.update(health_profile)
-        session.state['user:health_profile'] = current_health_profile
-        await session.save() 
-
     profile_as_text = "Nenhum perfil fornecido."
-    if current_health_profile:
-        profile_as_text = json.dumps(current_health_profile, ensure_ascii=False, indent=2)
+    if health_profile:
+        profile_as_text = json.dumps(health_profile, ensure_ascii=False, indent=2)
 
     prompt_for_agent = f"""
     Usuário ID: {user_id}
