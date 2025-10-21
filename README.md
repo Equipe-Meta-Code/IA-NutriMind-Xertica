@@ -27,7 +27,7 @@ GEMINI_API_KEY="SUA_CHAVE_DE_API_AQUI"
 ```
 
 ### Indexando os Dados (RAG)
-Este passo só precisa ser executado uma vez. Ele irá ler seus documentos e armazenar os dados no banco de dados vetorial para que o agente possa consultá-los.
+Este passo só precisa ser executado uma vez, e pode demorar um pouco (cerca de 20 minutos). Ele irá ler seus documentos e armazenar os dados no banco de dados vetorial para que o agente possa consultá-los.
 ```
 python main.py
 ```
