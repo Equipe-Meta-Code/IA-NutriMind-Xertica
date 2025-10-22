@@ -28,17 +28,17 @@ APP_NAME = "nutrimind_app"
 @app.route('/api/chat', methods=['POST'])
 def chat_handler():
     data = request.get_json()
-    if not data or 'userMessage' not in data or 'healthProfile' not in data or 'sessionId' not in data:
-        return jsonify({'error': 'As chaves "userMessage", "healthProfile" e "sessionId" são obrigatórias.'}), 400
+    if not data or 'userMessage' not in data or 'sessionId' not in data or 'userId' not in data or 'authorization' not in data:
+        return jsonify({'error': 'As chaves "userMessage", "sessionId", "userId" e "authorization" são obrigatórias.'}), 400
 
     user_message = data['userMessage']
-    health_profile = data['healthProfile']
     session_id = data['sessionId']
-    user_id = data.get('userId', 'default_user')
+    user_id = data['userId']
+    authorization = data['authorization']
 
     try:
         response_text = asyncio.run(
-            handle_conversation_turn(user_message, health_profile, user_id, session_id)
+            handle_conversation_turn(user_message, user_id, session_id, authorization) 
         )
         return jsonify({'reply': response_text})
     except Exception as e:
@@ -47,7 +47,7 @@ def chat_handler():
         traceback.print_exc()
         return jsonify({'error': 'Ocorreu um erro interno no servidor.'}), 500
 
-async def handle_conversation_turn(user_message: str, health_profile: dict, user_id: str, session_id: str) -> str:
+async def handle_conversation_turn(user_message: str, user_id: str, session_id: str, authorization: str) -> str:
     # obtém ou cria sessão
     session = await session_service.get_session(
         app_name=APP_NAME, user_id=user_id, session_id=session_id
@@ -58,19 +58,18 @@ async def handle_conversation_turn(user_message: str, health_profile: dict, user
             app_name=APP_NAME, user_id=user_id, session_id=session_id
         )
 
-    profile_as_text = "Nenhum perfil fornecido."
-    if health_profile:
-        profile_as_text = json.dumps(health_profile, ensure_ascii=False, indent=2)
-
     prompt_for_agent = f"""
-    Usuário ID: {user_id}
-    Mensagem: "{user_message}"
+    Contexto da Sessão:
+    - User ID: {user_id}
+    - Session ID: {session_id}
+    - Authorization: {authorization} 
 
-    Se necessário, use a função get_user_health_profile('{user_id}') para obter o perfil de saúde antes de responder.
+    Mensagem do Usuário:
+    "{user_message}"
     """
 
-    print(f"Recebido da Sessão: {session_id} | Usuário: {user_id}")
-    print(f"Enviando o seguinte prompt para o agente:\n{prompt_for_agent}")
+    # print(f"Recebido da Sessão: {session_id} | Usuário: {user_id}")
+    # print(f"Enviando o seguinte prompt para o agente:\n{prompt_for_agent}")
 
     content = types.Content(role='user', parts=[types.Part(text=prompt_for_agent)])
     final_response_text = "O agente não produziu uma resposta final."
@@ -80,7 +79,7 @@ async def handle_conversation_turn(user_message: str, health_profile: dict, user
         user_id=user_id, session_id=session_id, new_message=content
     ):
         
-        #print(f"Evento recebido: Autor='{event.author}', Conteúdo='{event.content.parts}'")
+        print(f"Evento recebido: Autor='{event.author}', Conteúdo='{event.content.parts}'")
 
         if event.content and event.content.parts:
             # Verificamos se a primeira parte é texto.
