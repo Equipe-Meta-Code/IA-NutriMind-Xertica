@@ -17,7 +17,9 @@ CORS(app)
 DATABASE_URL = "sqlite:///sessions.db"
 session_service = DatabaseSessionService(db_url=DATABASE_URL)  
 
+# runner é o motor do agente - o componente central que "liga os fios" e faz tudo funcionar
 runner = Runner(
+    # inicializa dando as três "peças" principais:
     agent=root_agent,
     session_service=session_service,
     app_name="nutrimind_app"
@@ -27,7 +29,8 @@ APP_NAME = "nutrimind_app"
 # --- Rota da API ---
 @app.route('/api/chat', methods=['POST'])
 def chat_handler():
-    data = request.get_json()
+    data = request.get_json() #pega o json que o frontend enviou
+    # verifica se o front enviou as chaves obrigatórias
     if not data or 'userMessage' not in data or 'sessionId' not in data or 'userId' not in data or 'authorization' not in data:
         return jsonify({'error': 'As chaves "userMessage", "sessionId", "userId" e "authorization" são obrigatórias.'}), 400
 
@@ -40,7 +43,7 @@ def chat_handler():
         response_text = asyncio.run(
             handle_conversation_turn(user_message, user_id, session_id, authorization) 
         )
-        return jsonify({'reply': response_text})
+        return jsonify({'reply': response_text}) # envia resposta final do agente para o frontend json
     except Exception as e:
         import traceback
         print(f"Ocorreu um erro crítico durante a execução do agente: {e}")
@@ -48,7 +51,7 @@ def chat_handler():
         return jsonify({'error': 'Ocorreu um erro interno no servidor.'}), 500
 
 async def handle_conversation_turn(user_message: str, user_id: str, session_id: str, authorization: str) -> str:
-    # obtém ou cria sessão
+    # busca ou cria a sessão (o histórico do chat)
     session = await session_service.get_session(
         app_name=APP_NAME, user_id=user_id, session_id=session_id
     )
@@ -75,6 +78,10 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
     final_response_text = "O agente não produziu uma resposta final."
 
     #print("Executando o Runner (aguardando eventos)...")
+
+    # envia a nova mensagem do usuário para o runner
+    # o agente pode gerar várias "respostas" ou "eventos" (ex: "estou pensando", "chamei uma ferramenta")
+    # o loop async for processa cada um desses eventos
     async for event in runner.run_async(
         user_id=user_id, session_id=session_id, new_message=content
     ):
@@ -82,9 +89,10 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
         print(f"Evento recebido: Autor='{event.author}', Conteúdo='{event.content.parts}'")
 
         if event.content and event.content.parts:
-            # Verificamos se a primeira parte é texto.
             if hasattr(event.content.parts[0], "text"):
+                # a resposta conterá apenas o último pedaço de texto enviado pelo agente
                 final_response_text = event.content.parts[0].text
+
                 #print(f"Resposta de texto capturada: '{final_response_text}'")
             
     #print(f"RESPOSTA FINAL ENVIADA PARA O FRONTEND: '{final_response_text}'")

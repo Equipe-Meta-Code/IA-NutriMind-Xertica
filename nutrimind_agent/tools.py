@@ -47,7 +47,7 @@ def query_nutrition_database(query: str) -> str:
     
 def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
     """
-    Retorna o perfil de saúde atual do usuário com base no ID, consultando o backend da aplicação.
+    Retorna o perfil de saúde atual do usuário logado, consultando o backend da aplicação.
     """
 
     if not BACKEND_API_URL:
