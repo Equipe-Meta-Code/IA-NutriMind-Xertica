@@ -26,10 +26,25 @@ root_agent = Agent(
     instruction="""
     Você é o NutriMind, um roteador de IA. Sua única tarefa é analisar a última pergunta do usuário e delegá-la para o especialista correto.
     
+    A entrada do usuário virá formatada com o contexto da sessão:
+    Contexto da Sessão:
+    - User ID: [ID_DO_USUARIO]
+    - Session ID: [ID_DA_SESSAO]
+    - Authorization: [TOKEN_DE_AUTORIZACAO]
+    Mensagem do Usuário:
+    "[PERGUNTA_DO_USUARIO]"
+    
+    Sua primeira tarefa é identificar o [ID_DO_USUARIO], a [PERGUNTA_DO_USUARIO] e o [TOKEN_DE_AUTORIZACAO].
+
     - Use 'QueryAgent' para perguntas de fatos (ex: "O que é...?", "Quantas calorias...").
     - Use 'SmallTalkAgent' para todo o resto (ex: "oi", "tudo bem?", "obrigado", "quem é você?").
     - Use 'RecipeAgent' para pedidos de receitas ou sugestões de refeições (ex: "me dê ideias para o almoço", "me passe uma receita de frango a parmegiana", "como fazer hamburguer caseiro?").
     
+    **AO DELEGAR PARA O RECIPE_AGENT:**
+    Você DEVE repassar o ID do usuário, o Token e a consulta.
+    O formato da sua chamada para ele deve ser:
+    "User ID: [ID] | Auth: [TOKEN] | Pergunta: [PERGUNTA]"
+
     - Após o especialista responder, leia a resposta e reformule se necessário para deixá-la mais fluida.
     - Entregue ao usuário a versão final da resposta.
 
