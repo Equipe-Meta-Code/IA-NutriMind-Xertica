@@ -57,9 +57,9 @@ def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
         return "Erro: Nenhum token de autenticação foi fornecido."
 
     endpoint = f"{BACKEND_API_URL}/health-profiles/me"
-    # print(f"Chamando o endpoint do backend: {endpoint}")
+    print(f"Chamando o endpoint do backend: {endpoint}")
     
-    headers = { "Authorization": auth_token }
+    headers = {"Authorization": auth_token, "Accept": "*/*"}
 
     try:
         response = requests.get(endpoint, headers=headers, timeout=5)
