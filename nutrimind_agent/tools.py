@@ -1,5 +1,6 @@
 import requests
 import chromadb
+import json
 from sentence_transformers import SentenceTransformer
 from google.adk.tools import FunctionTool
 
@@ -12,7 +13,7 @@ embedding_model = SentenceTransformer(EMBEDDING_MODEL)
 print("Modelo carregado.")
 
 # backend API URL
-BACKEND_API_URL = 'http://localhost:8081/api'
+BACKEND_API_URL = 'http://localhost:8081'
 
 def query_nutrition_database(query: str) -> str:
     """
@@ -45,6 +46,8 @@ def query_nutrition_database(query: str) -> str:
         print(f"Erro ao consultar o ChromaDB: {e}")
         return f"Ocorreu um erro ao tentar acessar a base de conhecimento: {e}"
     
+nutrition_search_tool = FunctionTool(func=query_nutrition_database)
+    
 def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
     """
     Retorna o perfil de saúde atual do usuário com base no ID, consultando o backend da aplicação.
@@ -56,7 +59,7 @@ def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
     if not auth_token:
         return "Erro: Nenhum token de autenticação foi fornecido."
 
-    endpoint = f"{BACKEND_API_URL}/health-profiles/me"
+    endpoint = f"{BACKEND_API_URL}/api/health-profiles/me"
     print(f"Chamando o endpoint do backend: {endpoint}")
     
     headers = {"Authorization": auth_token, "Accept": "*/*"}
@@ -83,3 +86,42 @@ def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
         return f"Erro inesperado: {e}"
 
 health_profile_tool = FunctionTool(func=get_user_health_profile)
+
+def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
+    """
+    Salva um novo plano alimentar no backend Java.
+    
+    Args:
+        auth_token (str): O token de autorização (Bearer token) para a API.
+        plan_json_string (str): Uma string contendo o JSON completo do plano alimentar.
+    
+    Returns:
+        str: Uma mensagem de sucesso ou erro.
+    """
+    
+    endpoint_url = f"{BACKEND_API_URL}/meal-plans"
+
+    try:
+        # valida se a string é um JSON válido
+        plan_data = json.loads(plan_json_string)
+        
+        headers = {
+            "Authorization": auth_token, 
+            "Content-Type": "application/json"
+        }
+        
+        response = requests.post(endpoint_url, headers=headers, json=plan_data)
+        
+        if response.status_code == 201:
+            return f"Plano alimentar salvo com sucesso! Resposta do backend: {response.text}"
+        else:
+            return f"Erro ao salvar o plano. O backend respondeu com status {response.status_code}. Detalhe: {response.text}"
+            
+    except json.JSONDecodeError:
+        return "Erro: O plano alimentar gerado não é um JSON válido."
+    except requests.RequestException as e:
+        return f"Erro de conexão com o backend: {str(e)}"
+    except Exception as e:
+        return f"Ocorreu um erro inesperado ao salvar o plano: {str(e)}"
+    
+save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)
