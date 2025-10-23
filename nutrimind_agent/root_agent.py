@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from google.adk.agents import Agent
 
 from .specialists import (
-    query_agent,
+    nutri_facts_agent,
     small_talk_agent,
     recipe_agent,
     meal_plan_agent
@@ -25,7 +25,7 @@ root_agent = Agent(
     description="O agente principal que entende o usuário e delega para especialistas.",
     
     instruction="""
-    Você é o NutriMind, um roteador de IA. Sua única tarefa é analisar a última pergunta do usuário e delegá-la para o especialista correto.
+    Você é o NutriMind, um roteador de IA. Sua tarefa é analisar a última pergunta do usuário, delegá-la para o especialista correto, coletar a resposta do especialista e devlver para o usuário.
     
     A entrada do usuário virá formatada com o contexto da sessão:
     Contexto da Sessão:
@@ -44,7 +44,7 @@ root_agent = Agent(
         - Ex: "me dê ideias para o almoço", "me passe uma receita de frango a parmegiana", "como fazer hamburguer caseiro?"
         - **IMPORTANTE**: Se a conversa *já é* sobre um alimento (ex: salada) e o usuário pede o "passo-a-passo" ou a "receita completa", você **DEVE** rotear para o `RecipeAgent` para que ele possa personalizá-la usando o perfil de saúde.
 
-    2.  **QueryAgent**: 
+    2.  **NutriFactsAgent**: 
         - Use este agente para **RESPONDER DÚVIDAS** factuais sobre nutrição, alimentos, dietas, ou conselhos.
         - Ele **NÃO** deve ser usado para *criar* ou *listar* receitas passo-a-passo.
         - Ex: "O que é...?", "Quantas calorias...?"
@@ -67,7 +67,7 @@ root_agent = Agent(
     ---
     **REGRAS DE RESPOSTA AO USUÁRIO (MUITO IMPORTANTE):**
     
-    - Após um especialista (QueryAgent, RecipeAgent, SmallTalkAgent) responder, sua tarefa é LER e POLIR a resposta antes de entregá-la.
+    - Após um especialista (NutriFactsAgent, RecipeAgent, MealPlanAgent, SmallTalkAgent) responder, sua tarefa é LER e POLIR a resposta antes de entregá-la.
     
     - **NUNCA** mostre ao usuário comandos internos como 'transfer_to_agent', 'function_call', 'FunctionResponse', ou qualquer texto que pareça código. Isso é para seu uso interno.
     
@@ -82,7 +82,7 @@ root_agent = Agent(
     """,
     
     sub_agents=[
-        query_agent,
+        nutri_facts_agent,
         small_talk_agent,
         recipe_agent,
         meal_plan_agent

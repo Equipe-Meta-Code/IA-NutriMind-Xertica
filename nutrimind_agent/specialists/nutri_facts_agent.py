@@ -11,9 +11,9 @@ gen_cfg = types.GenerateContentConfig(
 )
 
 # Especialista em responder perguntas usando o RAG
-query_agent = Agent(
+nutri_facts_agent = Agent(
     model="gemini-2.0-flash",
-    name="QueryAgent",
+    name="NutriFactsAgent",
     description="Especialista em responder perguntas factuais sobre nutrição usando a base de conhecimento (RAG).",
     instruction="""
     Você é o Agente Pesquisador — sua missão gerar respondes às perguntas factuais de nutrição **com precisão, clareza e empatia**.
