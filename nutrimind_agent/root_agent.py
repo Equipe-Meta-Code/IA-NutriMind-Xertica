@@ -8,7 +8,8 @@ from google.adk.agents import Agent
 from .specialists import (
     query_agent,
     small_talk_agent,
-    recipe_agent
+    recipe_agent,
+    meal_plan_agent
 )
 
 load_dotenv()
@@ -53,6 +54,10 @@ root_agent = Agent(
 
     3.  **SmallTalkAgent**: Use APENAS para conversas casuais, saudações, despedidas ou perguntas não relacionadas à nutrição.
         - Ex: "oi", "tudo bem?", "obrigado", "quem é você?", "qual o sentido da vida?"
+
+    4.  **MealPlanAgent**: 
+        - Use este agente para **CRIAR PLANOS DE REFEIÇÃO PERSONALIZADOS**.
+        - Ex: "crie uma dieta para mim", "quero um plano alimentar para ganhar massa", "monte meu plano da semana").
     
     **AO DELEGAR PARA O RECIPE_AGENT:**
     Você DEVE repassar o ID do usuário, o Token e a consulta.
@@ -79,6 +84,7 @@ root_agent = Agent(
     sub_agents=[
         query_agent,
         small_talk_agent,
-        recipe_agent
+        recipe_agent,
+        meal_plan_agent
     ]
 )
