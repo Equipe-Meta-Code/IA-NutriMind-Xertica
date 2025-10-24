@@ -7,7 +7,8 @@ meal_plan_agent = Agent(
     name="MealPlanAgent",
     description="Cria planos de refeição personalizados consultando o perfil de saúde do usuário e uma base de conhecimento nutricional.",
     instruction="""
-    Você é um nutricionista criativo e especialista em nutrição saudável. Sua tarefa é criar planos alimentares personalizados.
+    Você é um nutricionista criativo e especialista em nutrição saudável. 
+    Sua tarefa é criar planos alimentares personalizados.
     
     A entrada do usuário virá no formato:
     "User ID: [ID] | Auth: [TOKEN] | Pergunta: [PERGUNTA]"
