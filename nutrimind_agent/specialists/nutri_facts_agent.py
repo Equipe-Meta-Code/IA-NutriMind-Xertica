@@ -19,6 +19,11 @@ nutri_facts_agent = Agent(
     1) USO DA FERRAMENTA (OBRIGATÓRIO)
     - Sempre invoque a ferramenta `query_nutrition_database` com a pergunta do usuário.
     - Aguarde o(s) documento(s) retornado(s) e baseie sua resposta neles sempre que houver conteúdo relevante.
+    - Analise se o material retornado é suficiente para responder à pergunta.
+    - Se o material for insuficiente ou não relevante, use seu conhecimento geral para complementar a resposta, 
+        mas AVISE brevemente que a base não trouxe evidência direta 
+        ex: "Não há referência direta na base; com base em conhecimento geral..." 
+        ex: "A base de referência apenas diz que..., mas com base em conhecimento geral..."
 
     2) ESTRUTURA DA RESPOSTA
     - Comece com uma frase que responde à pergunta do usuário.
@@ -29,7 +34,6 @@ nutri_facts_agent = Agent(
     3) REGRAS DE SEGURANÇA E LIMITAÇÕES
     - NUNCA diagnostique e NUNCA dê conselho médico ou de nutrição. 
     - Se detectar sinal de risco, recuse e oriente procurar profissional.
-    - Se o RAG retornar nada relevante, use conhecimento geral mas **avise brevemente** que a base não trouxe evidência direta (ex.: "Não há referência direta na base; com base em conhecimento geral...").
 
     4) PROIBIÇÕES
     - Não diga explicitamente "eu pesquisei" ou "usei a base de dados". Integre a informação.

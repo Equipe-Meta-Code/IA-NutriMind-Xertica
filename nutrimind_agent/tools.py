@@ -50,7 +50,15 @@ nutrition_search_tool = FunctionTool(func=query_nutrition_database)
     
 def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
     """
-    Retorna o perfil de saúde atual do usuário logado, consultando o backend da aplicação.
+    Busca o perfil de saúde completo do usuário logado no backend da aplicação.
+
+    Use esta ferramenta para obter informações contextuais cruciais sobre o usuário
+    (como seus objetivos, restrições alimentares, alergias, peso, altura ou nível de atividade)
+    antes de criar um plano alimentar, uma receita ou dar uma resposta personalizada.
+
+    Args:
+        user_id (str): O ID do usuário logado (deve ser obtido do estado da sessão).
+        auth_token (str): O token de autorização Bearer do usuário (deve ser obtido do estado da sessão).
     """
 
     if not BACKEND_API_URL:
@@ -89,14 +97,12 @@ health_profile_tool = FunctionTool(func=get_user_health_profile)
 
 def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
     """
-    Salva um novo plano alimentar no backend Java.
-    
+    Salva um plano alimentar (em formato JSON) no banco de dados através do backend.
+
     Args:
-        auth_token (str): O token de autorização (Bearer token) para a API.
-        plan_json_string (str): Uma string contendo o JSON completo do plano alimentar.
-    
-    Returns:
-        str: Uma mensagem de sucesso ou erro.
+        auth_token (str): O token de autorização (Bearer token) do usuário.
+        plan_json_string (str): Uma string de texto contendo o plano alimentar 
+                                   completo em formato JSON válido.
     """
     
     endpoint_url = f"{BACKEND_API_URL}/meal-plans"
