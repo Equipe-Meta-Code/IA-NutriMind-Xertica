@@ -5,6 +5,10 @@ import camelot
 import fitz
 from sentence_transformers import SentenceTransformer
 from langchain.text_splitter import RecursiveCharacterTextSplitter
+import nltk
+from nltk.corpus import wordnet
+from nltk.stem import WordNetLemmatizer
+from nltk.tokenize import word_tokenize
 
 SOURCE_DIRECTORY = "source_documents"
 PERSIST_DIRECTORY = "chroma_db"
@@ -12,6 +16,49 @@ EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 CHUNK_SIZE = 300
 CHUNK_OVERLAP = 40
 BATCH_SIZE = 1000
+
+def setup_nltk():
+    """Baixa todos os pacotes NLTK necessários."""
+    print("Verificando e baixando todos os pacotes NLTK necessários...")
+    
+    # Lista de todos os pacotes que agora sabemos que são necessários
+    pacotes = [
+        'punkt', 
+        'punkt_tab',  # Que descobrimos no erro anterior
+        'averaged_perceptron_tagger', 
+        'averaged_perceptron_tagger_eng', # O pacote que faltou agora
+        'wordnet', 
+        'omw-1.4'
+    ]
+    
+    for pacote in pacotes:
+        print(f"--- Verificando/Baixando: {pacote} ---")
+        # Usamos quiet=False para ver o que acontece (se dá erro 429 ou sucesso)
+        # O nltk.download é inteligente, ele não baixa de novo se já existir
+        nltk.download(pacote, quiet=False) 
+        
+    print("--- Verificação de pacotes NLTK concluída ---")
+
+def get_wordnet_pos(treebank_tag):
+    """Converte tags POS do NLTK para o formato do WordNet."""
+    if treebank_tag.startswith('J'):
+        return wordnet.ADJ
+    elif treebank_tag.startswith('V'):
+        return wordnet.VERB
+    elif treebank_tag.startswith('N'):
+        return wordnet.NOUN
+    elif treebank_tag.startswith('R'):
+        return wordnet.ADV
+    else:
+        return wordnet.NOUN # Padrão
+
+def lemmatize_text(text):
+    """Lematiza um texto usando NLTK e POS-tagging."""
+    lemmatizer = WordNetLemmatizer()
+    tokens = word_tokenize(text.lower())
+    pos_tags = nltk.pos_tag(tokens)
+    lemmatized_words = [lemmatizer.lemmatize(word, get_wordnet_pos(tag)) for word, tag in pos_tags]
+    return " ".join(lemmatized_words)
 
 def extract_text_from_pdf(file_path):
     """Extrai texto e tabelas de um arquivo PDF."""
@@ -69,6 +116,8 @@ def load_documents():
 def process_and_store_documents():
     """Função principal para carregar, processar e armazenar os documentos."""
  
+    setup_nltk() # Adicionado: Baixa os pacotes NLTK
+ 
     print("Carregando documentos...")
     docs = load_documents()
     if not docs:
@@ -87,6 +136,18 @@ def process_and_store_documents():
         for chunk in chunks:
             all_chunks.append({"text": chunk, "source": doc["source"]})
 
+    # --- Bloco de Lematização Adicionado ---
+    print(f"Iniciando lematização de {len(all_chunks)} chunks...")
+    lemmatized_chunks_data = []
+    for i, chunk_data in enumerate(all_chunks):
+        if (i + 1) % 500 == 0: # Log de progresso
+            print(f"  - Lematizando chunk {i + 1}/{len(all_chunks)}")
+        lemmatized_text = lemmatize_text(chunk_data["text"])
+        lemmatized_chunks_data.append({"text": lemmatized_text, "source": chunk_data["source"]})
+    all_chunks = lemmatized_chunks_data # Substitui chunks originais pelos lematizados
+    print("Lematização concluída.")
+    # --- Fim do Bloco ---
+
     if not all_chunks:
         print("Nenhum chunk foi gerado a partir dos documentos.")
         return
@@ -97,6 +158,7 @@ def process_and_store_documents():
 
  
     print("Gerando embeddings (isso pode levar um tempo)...")
+    # Agora [chunk["text"] for chunk in all_chunks] usa o texto lematizado
     embeddings = embedding_model.encode([chunk["text"] for chunk in all_chunks], show_progress_bar=True)
 
     documents_to_store = [chunk["text"] for chunk in all_chunks]
