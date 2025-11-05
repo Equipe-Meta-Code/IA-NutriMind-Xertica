@@ -30,18 +30,21 @@ APP_NAME = "nutrimind_app"
 @app.route('/api/chat', methods=['POST'])
 def chat_handler():
     data = request.get_json() #pega o json que o frontend enviou
-    # verifica se o front enviou as chaves obrigatórias
-    if not data or 'userMessage' not in data or 'sessionId' not in data or 'userId' not in data or 'authorization' not in data:
-        return jsonify({'error': 'As chaves "userMessage", "sessionId", "userId" e "authorization" são obrigatórias.'}), 400
 
+    # verifica se o front enviou as chaves obrigatórias
+    required_keys = ['userMessage', 'sessionId', 'userId', 'authorization', 'userName']
+    if not data or not all(key in data for key in required_keys):
+        return jsonify({'error': f'As chaves {required_keys} são obrigatórias.'}), 400
+    
     user_message = data['userMessage']
     session_id = data['sessionId']
     user_id = data['userId']
     authorization = data['authorization']
+    user_name = data['userName']
 
     try:
         response_text = asyncio.run(
-            handle_conversation_turn(user_message, user_id, session_id, authorization) 
+            handle_conversation_turn(user_message, user_id, session_id, authorization, user_name)
         )
         return jsonify({'reply': response_text}) # envia resposta final do agente para o frontend json
     except Exception as e:
@@ -50,7 +53,7 @@ def chat_handler():
         traceback.print_exc()
         return jsonify({'error': 'Ocorreu um erro interno no servidor.'}), 500
 
-async def handle_conversation_turn(user_message: str, user_id: str, session_id: str, authorization: str) -> str:
+async def handle_conversation_turn(user_message: str, user_id: str, session_id: str, authorization: str, user_name: str) -> str:
     # busca ou cria a sessão (o histórico do chat)
     session = await session_service.get_session(
         app_name=APP_NAME, user_id=user_id, session_id=session_id
@@ -64,6 +67,7 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
     prompt_for_agent = f"""
     Contexto da Sessão:
     - User ID: {user_id}
+    - User Name: {user_name}
     - Session ID: {session_id}
     - Authorization: {authorization} 
 
