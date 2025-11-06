@@ -68,14 +68,3 @@ python server.py
 ```
 
 O servidor Flask será iniciado e o agente estará pronto para responder requisições.
-
-## 🧪 Modo de Desenvolvimento e Testes
-Você também pode testar o agente de forma isolada, utilizando a interface do ADK Web, sem precisar rodar o frontend ou backend completo.
-
-```
-adk web
-```
-
-Abra o navegador no endereço fornecido e selecione ```nutrimind_agent``` no menu superior para interagir diretamente com ele.
-
-Assim, você pode interagir diretamente com o modelo e validar seu comportamento.
