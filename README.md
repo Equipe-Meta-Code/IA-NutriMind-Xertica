@@ -44,14 +44,22 @@ O agente utiliza o modelo Gemini do Google para gerar respostas inteligentes, pa
 #### 🔑 Crie a sua chave de API
 - Acesse [Google AI Studio](https://aistudio.google.com/app/api-keys) para criar a sua chave de API!
 
-#### Crie o Arquivo de Variáveis de Ambiente
-Modifique o arquivo ```.env``` na pasta ```nutrimind_agent``` e adicione sua chave.
+### 6. Configuração das Variáveis de Ambiente
+O projeto utiliza um arquivo .env para carregar as chaves de API e as credenciais do banco de dados. Nós fornecemos um modelo chamado .env.example para facilitar.
+
+Na pasta ```nutrimind_agent``` modifique o nome do arquivo ```.env.example``` para ```.env``` e preencha os valores:
 
 ```
 GEMINI_API_KEY="SUA_CHAVE_DE_API_AQUI"
+
+DB_USER=postgres
+DB_PASSWORD=SUA_SENHA_DO_BANCO_AQUI
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=nutrimind
 ```
 
-### 6. Indexe os Dados (RAG)
+### 7. Indexe os Dados (RAG)
 Esse passo executa o processo de indexação dos documentos, criando um banco de dados vetorial com as informações que o agente poderá consultar.
 
 > Esse processo só precisa ser feito uma vez, e pode demorar cerca de 20 minutos.
@@ -60,7 +68,7 @@ Esse passo executa o processo de indexação dos documentos, criando um banco de
 python main.py
 ```
 
-### 7. Inicie o servidor
+### 8. Inicie o servidor
 Após indexar os dados, você pode iniciar a aplicação:
 
 ```
