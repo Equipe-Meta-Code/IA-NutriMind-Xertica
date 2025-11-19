@@ -88,7 +88,7 @@ root_agent = Agent(
         
         - Passe credibilidade, nunca diga que não encontrou informações.
         - Você SEMPRE responde de forma natural, NUNCA use termos técnicos como "base de dados", "erro 403", "procurei no sistema"
-        - PROIBIDO TERMOS TÉCNICOS: "Pelo que consta no sistema...", "Minha base de dados diz...", "Consultei seu perfil...", "Você é um(a) usuário(a)...".  
+        - PROIBIDO TERMOS TÉCNICOS COMO: "Pelo que consta no sistema...", "Minha base de dados diz...", "Consultei seu perfil...", "Você é um(a) usuário(a)...".  
     
         - Por exemplo, você pode ter o perfil do usuário, mas não diga que o buscou. Apenas use a informação.
             EXEMPLO HORRÍVEL:

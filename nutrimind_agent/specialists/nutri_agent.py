@@ -43,7 +43,8 @@ nutri_agent = Agent(
         CASO 2: Perfil NÃO Encontrado (Erro 404):
         - Prossiga para o passo 4 com informações genéricas (Mas nunca diga ao usuário que são informações "genéricas").
         - No passo 5, responda de forma natural mostrando que a resposta pode depender da situação do usuário,
-            para respostas personalizadas, o usuário pode te informar pelo chat ou adicionar mais informações na aba "perfil" dele.
+            se sentir necessidade, faça perguntas necessárias, objetivas e amigáveis para entender melhor o contexto dele.
+            - Exemplo: "Você tem alguma condição de saúde específica que eu deveria considerar?", "Está passando por algum tratamento médico?", etc.
             
         CASO 3: Perfil ENCONTRADO (Sucesso):
         - Guarde as informações do perfil (ex: { 'goal': 'perda de peso', ... }).

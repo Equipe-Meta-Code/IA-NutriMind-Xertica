@@ -48,12 +48,29 @@ def query_nutrition_database(query: str) -> str:
     
 nutrition_search_tool = FunctionTool(func=query_nutrition_database)
     
+def _fetch_sub_data(endpoint: str, auth_token: str) -> list | dict | str:
+    """
+    Função auxiliar interna para buscar dados dos sub-endpoints (alergias, doenças, etc).
+    Retorna os dados se der sucesso, ou uma lista vazia/mensagem se falhar, para não quebrar o fluxo.
+    """
+    headers = {"Authorization": auth_token, "Accept": "*/*"}
+    try:
+        response = requests.get(endpoint, headers=headers, timeout=3) # timeout curto para não demorar muito
+        if response.status_code == 200:
+            return response.json()
+        return [] # se não tiver dados ou der 404 no sub-recurso, retorna vazio
+    except Exception:
+        return [] # em caso de erro de conexão no sub-recurso, ignora e retorna vazio
+    
 def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
     """
-    Busca o perfil de saúde completo do usuário logado no backend da aplicação.
+    Busca o perfil de saúde completo do usuário, incluindo:
+    - Dados básicos (peso, altura, objetivos)
+    - Histórico médico (doenças, cirurgias, histórico familiar)
+    - Restrições e preferências (alergias, intolerâncias, preferências alimentares)
+    - Atividade física
 
-    Use esta ferramenta para obter informações contextuais cruciais sobre o usuário
-    (como seus objetivos, restrições alimentares, alergias, peso, altura ou nível de atividade)
+    Use esta ferramenta para obter informações contextuais sobre o usuário 
     antes de criar um plano alimentar, uma receita ou dar uma resposta personalizada.
 
     Args:
@@ -67,31 +84,57 @@ def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
     if not auth_token:
         return "Erro: Nenhum token de autenticação foi fornecido."
 
-    endpoint = f"{BACKEND_API_URL}/api/health-profiles/me"
-    print(f"Chamando o endpoint do backend: {endpoint}")
-    
+    base_endpoint = f"{BACKEND_API_URL}/api/health-profiles/me"
     headers = {"Authorization": auth_token, "Accept": "*/*"}
 
-    try:
-        response = requests.get(endpoint, headers=headers, timeout=5)
+    print(f"Buscando perfil completo para usuário: {user_id}")
 
-        if response.status_code == 200:
-            profile_data = response.json()
-            print(f"Perfil recebido do backend: {profile_data}")
-            return profile_data
-        elif response.status_code == 404:
+    try:
+        response = requests.get(base_endpoint, headers=headers, timeout=5)
+
+        if response.status_code == 404:
             print(f"Perfil não encontrado para user_id={user_id}")
-            return "Nenhum perfil de saúde encontrado para este usuário."
-        else:
-            print(f"Erro na API do backend: {response.status_code} - {response.text}")
+            return "Nenhum perfil de saúde encontrado. O usuário precisa completar o cadastro."
+        
+        if response.status_code != 200:
             return f"Erro ao buscar perfil: {response.status_code}"
+            
+        # dados base do perfil
+        profile_data = response.json()
+        profile_id = profile_data.get('id') # pegar id do perfil para buscar dados adicionais
+
+        if not profile_id:
+            return profile_data 
+        
+        print(f"Perfil base encontrado (ID: {profile_id}). Buscando detalhes adicionais...")
+
+        # buscar os dados adicionais
+        # montamos um dicionário com tudo
+        full_profile = {
+            "basic_info": profile_data,
+            "history": {
+                "diseases": _fetch_sub_data(f"{BACKEND_API_URL}/api/health-profiles/{profile_id}/diseases", auth_token),
+                "surgeries": _fetch_sub_data(f"{BACKEND_API_URL}/api/health-profiles/{profile_id}/surgeries", auth_token),
+                "family_history": _fetch_sub_data(f"{BACKEND_API_URL}/api/health-profiles/{profile_id}/family-history", auth_token),
+            },
+            "dietary_restrictions": {
+                "allergies": _fetch_sub_data(f"{BACKEND_API_URL}/api/health-profiles/{profile_id}/allergies", auth_token),
+                "intolerances": _fetch_sub_data(f"{BACKEND_API_URL}/api/health-profiles/{profile_id}/intolerances", auth_token),
+                "preferences": _fetch_sub_data(f"{BACKEND_API_URL}/api/health-profiles/{profile_id}/dietary-preferences", auth_token),
+            },
+            "lifestyle": {
+                "physical_activity": _fetch_sub_data(f"{BACKEND_API_URL}/api/health-profiles/{profile_id}/physical-activity", auth_token)
+            }
+        }
+        print("Perfil completo montado com sucesso.")
+        return full_profile
 
     except requests.RequestException as e:
-        print(f"Exceção ao chamar a API do backend: {e}")
+        print(f"Erro de conexão ao buscar perfil: {e}")
         return f"Erro de conexão ao tentar buscar o perfil de saúde: {e}"
     except Exception as e:
-        print(f"Erro inesperado na ferramenta get_user_health_profile: {e}")
-        return f"Erro inesperado: {e}"
+        print(f"Erro inesperado: {e}")
+        return f"Erro inesperado ao compilar o perfil: {e}"
 
 health_profile_tool = FunctionTool(func=get_user_health_profile)
 
