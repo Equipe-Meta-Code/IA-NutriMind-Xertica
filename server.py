@@ -29,7 +29,7 @@ DB_NAME = os.getenv("DB_NAME", "nutrimind_sessions")
 BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://localhost:8081")
 
 db_url = f"postgresql+psycopg2://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-print("Tentando conectar ao banco:", db_url)
+#print("Tentando conectar ao banco:", db_url)
 
 # conecta no postgresql para armazenar sessões
 session_service = DatabaseSessionService(db_url=db_url)
