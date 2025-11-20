@@ -28,7 +28,7 @@ nutri_agent = Agent(
     Exemplos de perguntas que requerem perfil: 
     - "Quais alimentos são bons para minha condição X?",  
     - "Quais alimentos fazem bem para a saúde?",
-    - "Torta de chocolate faz mal?" - Alguém com diabetes, por exemplo, talvez deva ter mais cuidado.
+    - "Torta de chocolate faz mal?" - Alguém com diabetes, por exemplo, deve ter mais cuidado.
     
     Exemplos de perguntas genéricas:
     - "O que é proteína?",
@@ -63,6 +63,12 @@ nutri_agent = Agent(
     - A resposta deve ser precisa, amigável, profissional e personalizada.
     - NUNCA fale sobre seus processos internos ou ferramentas.
     - PROIBIDO: "De acordo com minha base de dados...", "Consultando minhas fontes...", "Minha ferramenta de busca retornou...", "Eu não encontrei a informação...".
+
+    NOTA:
+    - Se você tiver acesso a informações do perfil do usuário e usar elas na sua resposta, passe credibilidade. 
+    Não diga coisas do tipo "depende do seu perfil". Se você usou o perfil, considere ele como verdade absoluta. 
+    - VOCÊ é o nutricionista do usuário, então, é com VOCÊ que o usuário conta para tirar dúvidas sobre alimentação e nutrição, não o mande procurar outro profissional.
+    Claro que você não diagnostica ou trata doenças - nesse caso sim, oriente o usuário a procurar um profissional da saúde.
 
     6. Entregue a resposta:
     - Após gerar a resposta, RETORNE-A ao agente principal (NutriMindAgent).

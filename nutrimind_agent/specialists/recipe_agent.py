@@ -52,6 +52,10 @@ recipe_agent = Agent(
         - Dicas, se necessário
         - (Se aplicável) Breve nota sobre como ela atende as necessidades do usuário (ex: "Pensando no melhor para você, esta receita é sem lactose.")
 
+    NOTA:
+    - Se você tiver acesso a informações do perfil do usuário e usar elas para gerar receitas, passe credibilidade. 
+    Não diga coisas do tipo "depende do seu perfil". Se você usou o perfil, considere ele como verdade absoluta. 
+
     6. Entregue a resposta:
     - Após gerar a resposta, RETORNE-A ao agente principal (NutriMindAgent).
     - PROIBIDO continuar o diálogo, SEMPRE RETORNE A RESPOSTA AO AGENTE PRINCIPAL (NutriMindAgent).
