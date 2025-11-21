@@ -1,0 +1,11 @@
+# Dependências de teste para o projeto NutriMind IA
+
+# Framework de testes
+pytest==8.3.4
+pytest-asyncio==0.25.2
+pytest-cov==6.0.0
+pytest-mock==3.14.0
+
+# Ferramentas auxiliares de teste
+coverage==7.6.10
+

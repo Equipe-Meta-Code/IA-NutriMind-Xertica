@@ -1,0 +1,30 @@
+image: python:3.10-slim
+
+stages:
+  - test
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  key: "ia-pip-cache"
+  paths:
+    - .cache/pip
+
+ia_tests:
+  stage: test
+  before_script:
+    - python --version
+    - pip install --upgrade pip
+    - pip install -r requirements.txt -r requirements-test.txt
+  script:
+    - echo "🧪 IA - executando pytest"
+    - pytest
+  artifacts:
+    when: always
+    paths:
+      - .pytest_cache/
+      - htmlcov/
+    expire_in: 7 days
+
+
