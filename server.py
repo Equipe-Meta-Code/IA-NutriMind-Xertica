@@ -3,7 +3,7 @@ import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 import json
-import mimetypes
+import uuid
 
 import asyncio
 import requests
@@ -46,28 +46,101 @@ runner = Runner(
 )
 APP_NAME = "nutrimind_app"
 
+# configuração do agente de análise de imagem
 image_session_service = InMemorySessionService()
 IMAGE_APP_NAME = "nutrimind_image_analysis"
-
-async def initialize_image_session():
-    """Cria a sessão de imagem durante a inicialização"""
-    try:
-        session = await image_session_service.create_session(
-            app_name=IMAGE_APP_NAME,
-            user_id="image_user",
-            session_id="image_session"
-        )
-        print(f"[INFO] Sessão de imagem criada: {session}")
-    except Exception as e:
-        print(f"[WARN] Sessão de imagem já existe: {e}")
-
-asyncio.run(initialize_image_session())
 
 image_runner = Runner(
     agent=image_analysis_agent,
     session_service=image_session_service,
     app_name=IMAGE_APP_NAME
 )
+
+async def process_image_analysis(prompt_parts):
+    """Processa análise de imagem usando o runner do ADK com sessão descartável"""
+    final_response_text = "Desculpe, não consegui analisar a imagem."
+    
+    # ids únicos para isolamento total
+    temp_user_id = "temp_user_" + str(uuid.uuid4())
+    temp_session_id = "temp_session_" + str(uuid.uuid4())
+    
+    try:
+        # cria sessão
+        await image_session_service.create_session(
+            app_name=IMAGE_APP_NAME,
+            user_id=temp_user_id,
+            session_id=temp_session_id
+        )
+    except Exception as e:
+        print(f"[ERROR] Erro ao criar sessão: {e}")
+        return final_response_text
+
+    content = types.Content(role='user', parts=prompt_parts)
+    
+    try:
+        async for event in image_runner.run_async(
+            user_id=temp_user_id,
+            session_id=temp_session_id,
+            new_message=content
+        ):
+            if event.content and event.content.parts:
+                if hasattr(event.content.parts[0], "text"):
+                    final_response_text = event.content.parts[0].text
+                    
+    except Exception as e:
+        error_msg = str(e)
+        print(f"[ERROR] Erro no runner: {error_msg}")
+        
+        # tratamento amigável para limite de cota
+        if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+            final_response_text = "Estou recebendo muitas fotos agora! Por favor, aguarde 1 minuto e tente novamente."
+        else:
+            final_response_text = "Tive um problema técnico ao analisar a imagem. Tente novamente."
+    
+    finally:
+        try:
+            # limpeza da sessão na memória do InMemorySessionService
+            # duas abordagens para garantir remoção
+            if hasattr(image_session_service, 'delete_session'):
+                await image_session_service.delete_session(
+                    app_name=IMAGE_APP_NAME, 
+                    user_id=temp_user_id, 
+                    session_id=temp_session_id
+                )
+                print(f"[INFO] Sessão {temp_session_id} removida via delete_session.")
+            
+            # segunda abordagem: remoção direta do dicionário interno
+            elif hasattr(image_session_service, '_sessions'):
+                sessions_dict = image_session_service._sessions
+                deleted = False
+                
+                # tenta remover pela chave composta (app_name, session_id)
+                key_compound = (IMAGE_APP_NAME, temp_session_id)
+                if key_compound in sessions_dict:
+                    del sessions_dict[key_compound]
+                    deleted = True
+                
+                # tenta remover pela session_id simples
+                elif temp_session_id in sessions_dict:
+                    del sessions_dict[temp_session_id]
+                    deleted = True
+                
+                # se não achou direto, varre o dicionário (fallback seguro)
+                if not deleted:
+                    keys_to_remove = [k for k in sessions_dict.keys() if temp_session_id in str(k)]
+                    for k in keys_to_remove:
+                        del sessions_dict[k]
+                        deleted = True
+
+                if deleted:
+                    print(f"[INFO] Memória limpa: Sessão {temp_session_id} removida manualmente.")
+                else:
+                    print(f"[WARN] Sessão {temp_session_id} não encontrada para limpeza.")
+                 
+        except Exception as e:
+            print(f"[WARN] Não foi possível limpar a sessão da memória: {e}")
+
+    return final_response_text
 
 def fetch_session_messages_from_backend(session_id: str, limit: int = 20, authorization: str | None = None):
     """
@@ -188,50 +261,6 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
             
     return final_response_text
 
-async def process_image_analysis(prompt_parts):
-    """Processa análise de imagem usando o runner do ADK"""
-    final_response_text = "Desculpe, não consegui analisar a imagem."
-    
-    temp_user_id = "image_user"
-    temp_session_id = "image_session"
-    
-    try:
-        session = await image_session_service.get_session(
-            app_name=IMAGE_APP_NAME,
-            user_id=temp_user_id,
-            session_id=temp_session_id
-        )
-        if session is None:
-            session = await image_session_service.create_session(
-                app_name=IMAGE_APP_NAME,
-                user_id=temp_user_id,
-                session_id=temp_session_id
-            )
-            print(f"[INFO] Sessão de imagem criada: {temp_session_id}")
-    except Exception as e:
-        print(f"[ERROR] Erro ao acessar/criar sessão de imagem: {e}")
-        return final_response_text
-
-    content = types.Content(role='user', parts=prompt_parts)
-    
-    print("[INFO] Executando análise de imagem com o runner...")
-    
-    try:
-        async for event in image_runner.run_async(
-            user_id=temp_user_id,
-            session_id=temp_session_id,
-            new_message=content
-        ):
-            if event.content and event.content.parts:
-                if hasattr(event.content.parts[0], "text"):
-                    final_response_text = event.content.parts[0].text
-                    print(f"[INFO] Resposta do ImageAnalysisAgent: {final_response_text}")
-    except Exception as e:
-        print(f"[ERROR] Erro durante a execução do runner de imagem: {e}")
-        final_response_text = f"Erro durante a análise: {str(e)}"
-    
-    return final_response_text
-
 @app.route('/api/analyze-image', methods=['POST'])
 def analyze_image_handler():
     """
@@ -247,6 +276,10 @@ def analyze_image_handler():
         image_file = request.files['image']
         
         prompt_text = request.form.get('prompt', "")
+
+        if not prompt_text or not prompt_text.strip():
+            print("[INFO] Prompt vazio recebido. Aplicando instrução padrão.")
+            prompt_text = "Por favor, analise esta imagem, identifique os alimentos presentes e calcule as calorias totais."
         
         image_url = request.form.get('image_url', "caminho/desconhecido")
         
