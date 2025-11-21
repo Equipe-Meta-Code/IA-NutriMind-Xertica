@@ -10,7 +10,8 @@ from .specialists import (
     small_talk_agent,
     recipe_agent,
     meal_plan_agent,
-    nutri_advice_agent
+    nutri_advice_agent,
+    edit_agent
 )
 
 load_dotenv()
@@ -70,10 +71,16 @@ root_agent = Agent(
             - Ex: "Eu deveria comer mais proteína?",
             - Ex: "Quanto posso tomar?", 
             - Ex: "Quantas vezes devo comer?"
+
+    6. **EditAgent**:
+    - Use este agente para atualizar ou adicionar informações do perfil de saúde do usuário.
+    - Ex: "Quero ganhar massa muscular", "Durmo mal", "Não bebo", "Tenho alergia a lactose", "Engordei 3kg", "Minha profissão é professor", "Estou tomando remédio para tireoide", "Agora peso 60 kg".
+    - Sempre repasse a mensagem no formato: "User ID: [ID] | Auth: [TOKEN] | Pergunta: [PERGUNTA]"
+
     ---
     **REGRAS DE DELEGAÇÃO (COMO PASSAR A MENSAGEM):**
 
-    AO DELEGAR PARA O `RecipeAgent`, `MealPlanAgent` ou `NutriAdviceAgent`:
+    AO DELEGAR PARA O `RecipeAgent`, `MealPlanAgent`, `NutriAdviceAgent` ou `EditAgent`:
     Você DEVE extrair o [ID_DO_USUARIO], o [TOKEN_DE_AUTORIZACAO] e a [PERGUNTA_DO_USUARIO] do contexto.
     Você DEVE passar essas informações para o agente especialista no formato EXATO:
     "User ID: [ID] | Auth: [TOKEN] | Pergunta: [PERGUNTA]"
@@ -95,6 +102,7 @@ root_agent = Agent(
         small_talk_agent,
         recipe_agent,
         meal_plan_agent,
-        nutri_advice_agent
+        nutri_advice_agent,
+        edit_agent
     ]
 )
