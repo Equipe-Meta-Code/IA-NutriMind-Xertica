@@ -260,6 +260,52 @@ class TestSaveMealPlanToBackend:
         assert isinstance(result, str)
         assert "Erro" in result
         assert "400" in result
+
+    @patch('nutrimind_agent.tools.requests.post')
+    def test_adds_day_of_week_when_missing(self, mock_post, sample_meal_plan_json):
+        from nutrimind_agent.tools import save_meal_plan_to_backend
+        mock_response = Mock()
+        mock_response.status_code = 201
+        mock_response.text = "Plano criado com sucesso"
+        mock_post.return_value = mock_response
+        plan_json_string = json.dumps(sample_meal_plan_json)
+        save_meal_plan_to_backend(
+            auth_token="Bearer test_token",
+            plan_json_string=plan_json_string
+        )
+        assert mock_post.called
+        called_kwargs = mock_post.call_args.kwargs
+        payload = called_kwargs.get('json')
+        assert isinstance(payload, dict)
+        assert 'meals' in payload
+        for m in payload['meals']:
+            assert 'dayOfWeek' in m
+            assert m['dayOfWeek'] in {
+                'Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado','Domingo'
+            }
+
+    @patch('nutrimind_agent.tools.requests.post')
+    def test_expands_to_full_week_when_coverage_missing(self, mock_post, sample_meal_plan_json):
+        from nutrimind_agent.tools import save_meal_plan_to_backend
+        mock_response = Mock()
+        mock_response.status_code = 201
+        mock_response.text = "Plano criado com sucesso"
+        mock_post.return_value = mock_response
+        plan_json_string = json.dumps(sample_meal_plan_json)
+        save_meal_plan_to_backend(
+            auth_token="Bearer test_token",
+            plan_json_string=plan_json_string
+        )
+        called_kwargs = mock_post.call_args.kwargs
+        payload = called_kwargs.get('json')
+        assert isinstance(payload, dict)
+        meals = payload.get('meals', [])
+        assert isinstance(meals, list)
+        assert len(meals) >= 14
+        days = {m.get('dayOfWeek') for m in meals}
+        assert days == {
+            'Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado','Domingo'
+        }
     
     @patch('nutrimind_agent.tools.requests.post')
     def test_handles_connection_exception(self, mock_post, sample_meal_plan_json):

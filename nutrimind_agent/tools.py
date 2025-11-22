@@ -153,6 +153,31 @@ def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
     try:
         # valida se a string é um JSON válido
         plan_data = json.loads(plan_json_string)
+        valid_days = [
+            "Segunda-Feira",
+            "Terça-Feira",
+            "Quarta-Feira",
+            "Quinta-Feira",
+            "Sexta-Feira",
+            "Sábado",
+            "Domingo"
+        ]
+        if isinstance(plan_data, dict) and isinstance(plan_data.get("meals"), list):
+            for meal in plan_data["meals"]:
+                day = meal.get("dayOfWeek")
+                if not isinstance(day, str) or not day.strip() or day not in valid_days:
+                    meal["dayOfWeek"] = valid_days[0]
+            days_present = {m.get("dayOfWeek") for m in plan_data["meals"] if isinstance(m.get("dayOfWeek"), str)}
+            if len(days_present) < 7:
+                base_day = next(iter(days_present)) if days_present else valid_days[0]
+                base_meals = [m for m in plan_data["meals"] if m.get("dayOfWeek") == base_day]
+                weekly_meals = []
+                for d in valid_days:
+                    for m in base_meals:
+                        clone = json.loads(json.dumps(m))
+                        clone["dayOfWeek"] = d
+                        weekly_meals.append(clone)
+                plan_data["meals"] = weekly_meals
         
         headers = {
             "Authorization": auth_token, 
