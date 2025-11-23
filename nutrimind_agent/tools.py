@@ -198,4 +198,152 @@ def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
     except Exception as e:
         return f"Ocorreu um erro inesperado ao salvar o plano: {str(e)}"
     
-save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)
+save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)    """
+    Atualiza os dados do perfil de saúde.
+    Versão completa - trata tanto adição quanto remoção para listas.
+    """
+    
+    if not auth_token:
+        return "Erro: Token de autenticação não fornecido."
+    
+    strict_writable_fields = {
+        "birthDate", "gender", 
+        "profession", "weight", "height", "goal", 
+        "qualitySleep", "sleep", 
+        "bowelHabits", "isMedicationInUse", "medicationName",
+        "stressLevel", "alcoholConsumption", 
+        "isSmoker", "hydrationLevel"
+    }
+
+    results = []
+    ignored_fields = []
+    
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": auth_token
+    }
+
+    def send_list_update(endpoint_suffix, ids_list, label):
+        success_count = 0
+        error_messages = []
+        
+        for item_id in ids_list:
+            url = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}/{endpoint_suffix}/{item_id}"
+            try:
+                response = requests.post(url, headers=headers)
+                if response.status_code in [200, 201, 204]:
+                    success_count += 1
+                else:
+                    error_msg = f"Erro ao adicionar {label} (ID {item_id}): {response.status_code} - {response.text}"
+                    error_messages.append(error_msg)
+                    print(f"DEBUG - {error_msg}")
+            except Exception as e:
+                error_msg = f"Erro de conexão em {label} (ID {item_id}): {str(e)}"
+                error_messages.append(error_msg)
+                print(f"DEBUG - {error_msg}")
+        
+        if success_count > 0:
+            results.append(f"{success_count} {label} adicionado(a)s com sucesso.")
+        if error_messages:
+            results.extend(error_messages)
+
+    def remove_list_update(endpoint_suffix, ids_list, label):
+        success_count = 0
+        error_messages = []
+        
+        for item_id in ids_list:
+            url = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}/{endpoint_suffix}/{item_id}"
+            try:
+                response = requests.delete(url, headers=headers)
+                if response.status_code in [200, 204]:
+                    success_count += 1
+                else:
+                    error_msg = f"Erro ao remover {label} (ID {item_id}): {response.status_code} - {response.text}"
+                    error_messages.append(error_msg)
+                    print(f"DEBUG - {error_msg}")
+            except Exception as e:
+                error_msg = f"Erro de conexão em {label} (ID {item_id}): {str(e)}"
+                error_messages.append(error_msg)
+                print(f"DEBUG - {error_msg}")
+        
+        if success_count > 0:
+            results.append(f"{success_count} {label} removido(a)s com sucesso.")
+        if error_messages:
+            results.extend(error_messages)
+
+    simple_updates = {}
+    
+    for field, value in updates.items():
+        if field in strict_writable_fields:
+            simple_updates[field] = value
+        elif field == "add_allergy":
+            send_list_update("allergies", value, "Alergias")
+        elif field == "add_disease":
+            send_list_update("diseases", value, "Doenças")
+        elif field == "add_intolerance":
+            send_list_update("intolerances", value, "Intolerâncias")
+        elif field == "add_dietary_preference":
+            send_list_update("dietary-preferences", value, "Preferências Alimentares")
+        elif field == "add_surgery":
+            send_list_update("surgeries", value, "Cirurgias")
+        elif field == "remove_allergy":
+            remove_list_update("allergies", value, "Alergias")
+        elif field == "remove_disease":
+            remove_list_update("diseases", value, "Doenças")
+        elif field == "remove_intolerance":
+            remove_list_update("intolerances", value, "Intolerâncias")
+        elif field == "remove_dietary_preference":
+            remove_list_update("dietary-preferences", value, "Preferências Alimentares")
+        elif field == "remove_surgery":
+            remove_list_update("surgeries", value, "Cirurgias")
+        else:
+            ignored_fields.append(field)
+
+    if simple_updates:
+        url_profile = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}"
+        
+        try:
+            get_response = requests.get(url_profile, headers=headers)
+            
+            if get_response.status_code == 200:
+                current_data = get_response.json()
+                updated_data = current_data.copy()
+                
+                for field, new_value in simple_updates.items():
+                    if field in strict_writable_fields:
+                        updated_data[field] = new_value
+
+                fields_to_remove = [
+                    'id', 'userId', 'userName', 'genderDescription', 'goalDescription',
+                    'qualitySleepDesc', 'sleepDescription', 'bowelHabitsDesc', 
+                    'stressLevelDesc', 'alcConsumpDesc', 'hydrationLevelDesc',
+                    'imc', 'age', 'createdAt', 'updatedAt'
+                ]
+                
+                for field in fields_to_remove:
+                    updated_data.pop(field, None)
+                
+                print(f"Enviando PUT para atualizar perfil: {updated_data}")
+                response = requests.put(url_profile, json=updated_data, headers=headers)
+                
+                if response.status_code in [200, 204]:
+                    results.append("Dados do perfil atualizados com sucesso.")
+                else:
+                    error_detail = response.text
+                    results.append(f"Falha ao atualizar perfil: {response.status_code} - {error_detail}")
+            else:
+                results.append(f"Erro ao buscar dados atuais: {get_response.status_code}")
+                
+        except Exception as e:
+            results.append(f"Erro de conexão no perfil: {str(e)}")
+    
+    if not results and not ignored_fields:
+        return "Nenhuma alteração necessária."
+
+    final_msg = " | ".join(results)
+    if ignored_fields:
+        final_msg += f" (Campos ignorados: {ignored_fields})"
+        
+    return final_msg
+
+update_health_profile_tool = FunctionTool(func=update_health_profile)

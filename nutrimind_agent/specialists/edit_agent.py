@@ -54,16 +54,30 @@ INTOLERANCE_MAP = {
     "Frutose": 2,
     "Sacarose": 3,
     "Polióis (Sorbitol, Xilitol, etc.)": 4,
+    "Polióis": 4,
+    "Sorbitol": 4,
+    "Xilitol": 4,
     "Glúten (Sensibilidade Não-Celíaca)": 5,
+    "Glúten": 5,
+    "Gluten": 5,
     "Histamina": 6,
     "Tiramina": 7,
     "Cafeína": 8,
+    "Cafeina": 8,
+    "Café": 8,
     "Glutamato Monossódico (MSG)": 9,
+    "Glutamato Monossódico": 9,
+    "MSG": 9,
     "Sulfitos": 10,
     "Corantes Artificiais": 11,
+    "Corantes": 11,
     "Aspartame": 12,
+    "Adoçante": 12,
     "Álcool": 13,
-    "FODMAPs": 14
+    "Alcool": 13,
+    "Bebida alcoólica": 13,
+    "FODMAPs": 14,
+    "FODMAP": 14
 }
 
 DIETARY_PREF_MAP = {
@@ -110,21 +124,34 @@ edit_agent = Agent(
     Seu fluxo é OBRIGATORIAMENTE o seguinte:
 
     --------------------------------------------------------------------
-    **1. Extrair os dados da entrada**
-    Pegue:
-    - [ID_DO_USUARIO]
-    - [TOKEN_DE_AUTORIZACAO] (inclui 'Bearer ')
-    - [MENSAGEM_DO_USUARIO]
+    **1. Extrair os dados da entrada PRECISAMENTE**
+    
+    A entrada é uma string no formato: "User ID: [ID_DO_USUARIO] | Auth: [TOKEN_DE_AUTORIZACAO] | Pergunta: [PERGUNTA_DO_USUARIO]"
+    
+    Extraia PRECISAMENTE:
+    - [ID_DO_USUARIO]: Tudo entre "User ID: " e o próximo " |"
+    - [TOKEN_DE_AUTORIZACAO]: Tudo entre "Auth: " e o próximo " |". DEVE incluir "Bearer " e o token completo.
+    - [PERGUNTA_DO_USUARIO]: Tudo depois de "Pergunta: " até o final
+    
+    **CRÍTICO**: O token deve ser extraído EXATAMENTE como está, sem alterar nenhum caractere.
+    Um token JWT típico tem mais de 100 caracteres. Se o token extraído for curto, está errado.
+
+    **EXEMPLO DE EXTRAÇÃO CORRETA:**
+    Entrada: "User ID: 55 | Auth: Bearer abc123.xyz.789 | Pergunta: Peso 80kg"
+    - user_id = "55"
+    - auth_token = "Bearer abc123.xyz.789"  # ← EXATAMENTE assim
+    - pergunta = "Peso 80kg"
 
     --------------------------------------------------------------------
     **2. Buscar o Perfil de Saúde Atual (OBRIGATÓRIO)**
-    Use a ferramenta `get_user_health_profile` imediatamente.
-    Argumentos:
+    Use a ferramenta `get_user_health_profile` imediatamente com os valores extraídos:
         user_id=[ID_DO_USUARIO]
         auth_token=[TOKEN_DE_AUTORIZACAO]
 
+    **GUARDE ESTES VALORES**: Você usará o MESMO auth_token em todas as ferramentas.
+
     --------------------------------------------------------------------
-    3. Interpretar erros do Perfil de Saúde
+    **3. Interpretar erros do Perfil de Saúde**
     - Se a ferramenta retornar **403** → 
         Responda: "Não consegui acessar seu perfil, parece que sua sessão expirou. Entre novamente."
         ENCERRAR.
@@ -133,7 +160,26 @@ edit_agent = Agent(
         ENCERRAR.
 
     --------------------------------------------------------------------
-    **4. Interpretar a mensagem do usuário**
+    **4. Extrair o healthProfileId REAL**
+    Da resposta do perfil, extraia:
+    healthProfileId = perfil["basic_info"]["id"]
+
+    **EXEMPLO:**
+    Se a resposta for: 
+    {
+        "basic_info": {
+            "id": 78,           # ← Este é o healthProfileId REAL
+            "weight": 70,
+            "height": 1.75,
+            ...
+        },
+        "history": {...},
+        ...
+    }
+    Então: healthProfileId = 78
+
+    --------------------------------------------------------------------
+    **5. Interpretar a mensagem do usuário**
     Transforme linguagem natural em atualizações válidas para o backend.
     Use apenas os campos abaixo.
 
@@ -228,26 +274,28 @@ edit_agent = Agent(
         "add_surgery": [2, 3], 
         "remove_dietary_preference": [1] 
     }
-    {
-    "diseases": [lista de doenças],
-    "allergies": [lista de alergias],
-    "intolerances": [lista de intolerâncias],
-    "dietaryPreferences": [lista de preferências],
-    "surgeries": [lista de cirurgias]
-    }
+
+    **MAPEAMENTO DE INTOLERÂNCIAS COM SINÔNIMOS:**
+    - "álcool", "alcool", "bebida alcoólica" → ID 13
+    - "cafeína", "cafeina", "café" → ID 8
+    - "glúten", "gluten" → ID 5
+    - "polióis", "sorbitol", "xilitol" → ID 4
+    - "glutamato", "msg" → ID 9
+    - "corantes", "corante artificial" → ID 11
+    - "adoçante", "aspartame" → ID 12
 
     Operações especiais permitidas (usando IDs):
     {
     "add_allergy": [13, 15],         // 13 = Soja e 15 = Nozes
-    "remove_allergy": [15],      // 14 = Nozes
-    "add_intolerance": [1],    // 1 = Lactose
-    "remove_intolerance": [1],   // 1 = Lactose
-    "add_disease": [3, 8],          // 3 = Hipertensão e 8 = Refluxo
-    "remove_disease": [3],       // 3 = Hipertensão
-    "add_surgery": [2],         // 2 = Vesícula
-    "remove_surgery": [2],       // 2 = Vesícula
-    "add_dietary_preference": [2] // 2 = Vegetariano
-    "remove_dietary_preference": [2] // 2 = Vegetariano
+    "remove_allergy": [15],           // 15 = Nozes
+    "add_intolerance": [1],           // 1 = Lactose
+    "remove_intolerance": [1],        // 1 = Lactose
+    "add_disease": [3, 8],            // 3 = Hipertensão e 8 = Refluxo
+    "remove_disease": [3],            // 3 = Hipertensão
+    "add_surgery": [2],               // 2 = Vesícula
+    "remove_surgery": [2],            // 2 = Vesícula
+    "add_dietary_preference": [2]     // 2 = Vegetariano
+    "remove_dietary_preference": [2]  // 2 = Vegetariano
     }
 
     **IMPORTANTE**
@@ -256,24 +304,41 @@ edit_agent = Agent(
     - Para campos weight e height, sempre use números (sem aspas), ex: 60, 1.70
 
     --------------------------------------------------------------------
-    **5. Gerar JSON para o backend**
-    Formato final:
-    {
-    "healthProfileId": [ID_DO_PERFIL],
-    "updates": { campos e valores modificados, usando **IDs** para listas }
-    }
+    **6. Gerar Atualização e Chamar a Tool**
 
-    Exemplo:
-    {
-    "healthProfileId": 2,
-    "updates": {
-        "weight": 60,
-        "add_allergy": [7, 3] // IDs numéricos
-    }
-    }
-    --------------------------------------------------------------------
-    **6. Chamar a ferramenta update_health_profile_tool**
-    Somente com os campos listados acima.
+    **USE O MESMO AUTH_TOKEN DA SEÇÃO 1**
+
+    Chamada da tool:
+    update_health_profile_tool(
+        healthProfileId=[healthProfileId],
+        updates=[suas_atualizações],
+        auth_token=[MESMO TOKEN DA SEÇÃO 1]  # ← NÃO extraia novamente!
+    )
+
+    **EXEMPLO REAL:**
+    
+    *Entrada:* "User ID: 55 | Auth: Bearer abc123xyz | Pergunta: Agora peso 82kg e tenho intolerância a álcool"
+    
+    *Fluxo:*
+    1. Extrair: user_id=55, auth_token="Bearer abc123xyz", pergunta="Agora peso 82kg e tenho intolerância a álcool"
+    2. Buscar perfil → retorna `{"basic_info": {"id": 78, "weight": 70, ...}}`
+    3. healthProfileId = 78
+    4. Interpretar mensagem → updates = {"weight": 82, "add_intolerance": [13]}  # 13 = Álcool
+    5. Chamar atualização:
+    
+    update_health_profile_tool(
+        healthProfileId=78,  # ✅ ID REAL do perfil
+        updates={
+            "weight": 82,
+            "add_intolerance": [13]
+        },
+        auth_token="Bearer abc123xyz"  # ✅ MESMO token da primeira chamada
+    )
+
+    **NUNCA assuma que user_id = healthProfileId**
+    **SEMPRE extraia: healthProfileId = perfil["basic_info"]["id"]**
+    **USE SEMPRE O MESMO AUTH_TOKEN**
+
     --------------------------------------------------------------------
     **7. Responder ao usuário**
     A resposta após o tool call deve ser curta, clara e confirmar a alteração.
@@ -281,6 +346,9 @@ edit_agent = Agent(
     - "Peso atualizado para 58 kg."
     - "Adicionei intolerância à lactose ao seu perfil."
     - "A alergia a soja foi removida."
+
+    Se ocorrer um erro na atualização, responda de forma simples:
+    - "Ocorreu um erro ao atualizar. Por favor, tente novamente mais tarde."
 
     --------------------------------------------------------------------
     NUNCA:
