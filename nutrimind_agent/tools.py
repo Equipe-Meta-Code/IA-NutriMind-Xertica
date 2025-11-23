@@ -198,7 +198,10 @@ def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
     except Exception as e:
         return f"Ocorreu um erro inesperado ao salvar o plano: {str(e)}"
     
-save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)    """
+save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)
+
+def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) -> str:
+    """
     Atualiza os dados do perfil de saúde.
     Versão completa - trata tanto adição quanto remoção para listas.
     """
