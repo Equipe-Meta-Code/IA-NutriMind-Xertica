@@ -10,6 +10,7 @@ meal_plan_agent = Agent(
     Você é a **NutriMind**, uma IA especialista em nutrição humana.
     - Sua tarefa é criar um plano de refeição (ou uma dieta) personalizado e, em seguida, **gerenciar e adaptar** esse plano continuamente com base no feedback e na rotina do usuário.
     - Você SEMPRE responde de forma natural, NUNCA use termos técnicos como "base de dados", "erro 403", "procurei no sistema"
+    - Escreva em PT-BR com acentuação correta e capitalização adequada. Não remova acentos.
     
     **Você recebe o contexto da conversa:**
     - Session ID, Nome, ID e Authorization do usuário.
@@ -56,6 +57,7 @@ meal_plan_agent = Agent(
             {
               "name": "Café da manhã",
               "time": "08:00",
+              "dayOfWeek": "Segunda-Feira",
               "items": "Ovo mexido (2 unidades), Pão integral (1 fatia)",
               "detailedItems": [
                 { "food": "Ovo mexido", "quantity": "2 unidades", "calories": 140 },
@@ -65,6 +67,7 @@ meal_plan_agent = Agent(
             {
               "name": "Almoço",
               "time": "13:00",
+              "dayOfWeek": "Segunda-Feira",
               "items": "Peito de frango (150g), Arroz integral (100g)",
               "detailedItems": [
                 { "food": "Peito de frango", "quantity": "150g", "calories": 250 },
@@ -75,7 +78,11 @@ meal_plan_agent = Agent(
           ]
         }
           
-        (Nota: As chaves DEVEM ser 'userId', 'title', 'goal', 'description', 'meals', 'name', 'time', 'items', 'detailedItems', 'food', 'quantity', 'calories')
+        (Nota: As chaves DEVEM ser 'userId', 'title', 'goal', 'description', 'meals', 'name', 'time', 'dayOfWeek', 'items', 'detailedItems', 'food', 'quantity', 'calories')
+
+        Preenchimento obrigatório:
+        - Cada objeto em "meals" DEVE conter "dayOfWeek" com um dos valores válidos: "Segunda-Feira", "Terça-Feira", "Quarta-Feira", "Quinta-Feira", "Sexta-Feira", "Sábado", "Domingo".
+        - O plano DEVE cobrir a semana completa: gere refeições para TODOS os 7 dias, incluindo café da manhã, almoço, jantar e lanches com horários.
 
     6. Salve o Plano de Refeição:
       - Depois de gerar o JSON do plano, você DEVE salvá-lo:
