@@ -199,3 +199,240 @@ def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
         return f"Ocorreu um erro inesperado ao salvar o plano: {str(e)}"
     
 save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)
+
+def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) -> str:
+    """
+    Atualiza os dados do perfil de saúde.
+    Versão completa - trata tanto adição quanto remoção para listas e campos simples.
+    """
+    
+    # Validação básica
+    if not auth_token:
+        return "Erro: Token de autenticação não fornecido."
+    if not isinstance(healthProfileId, int):
+        return f"Erro: healthProfileId inválido ({healthProfileId})."
+
+    strict_writable_fields = {
+        "birthDate", "gender", 
+        "profession", "weight", "height", "goal", 
+        "qualitySleep", "sleep", 
+        "bowelHabits", "isMedicationInUse", "medicationName",
+        "stressLevel", "alcoholConsumption", 
+        "isSmoker", "hydrationLevel"
+    }
+
+    results = []
+    ignored_fields = []
+    
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": auth_token if auth_token.startswith("Bearer ") else f"Bearer {auth_token}"
+    }
+
+    # Função auxiliar para POST (Adicionar itens em listas)
+    def send_list_update(endpoint_suffix, ids_list, label):
+        success_count = 0
+        error_messages = []
+        
+        if not isinstance(ids_list, list):
+            ids_list = [ids_list]
+
+        for item_id in ids_list:
+            url = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}/{endpoint_suffix}/{item_id}"
+            try:
+                response = requests.post(url, headers=headers)
+                if response.status_code in [200, 201, 204]:
+                    success_count += 1
+                else:
+                    error_msg = f"Falha ao adicionar {label} (ID {item_id}): {response.status_code}"
+                    error_messages.append(error_msg)
+            except requests.exceptions.ConnectionError:
+                error_messages.append(f"Erro de conexão ao tentar acessar {url}. O backend está online?")
+            except Exception as e:
+                error_messages.append(f"Erro genérico em {label} (ID {item_id}): {str(e)}")
+        
+        if success_count > 0:
+            results.append(f"{success_count} {label} adicionado(a)s.")
+        if error_messages:
+            results.extend(error_messages)
+
+    # Função auxiliar para DELETE (Remover itens de listas)
+    def remove_list_update(endpoint_suffix, ids_list, label):
+        success_count = 0
+        error_messages = []
+
+        if not isinstance(ids_list, list):
+            ids_list = [ids_list]
+        
+        for item_id in ids_list:
+            url = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}/{endpoint_suffix}/{item_id}"
+            try:
+                response = requests.delete(url, headers=headers)
+                if response.status_code in [200, 204]:
+                    success_count += 1
+                else:
+                    error_msg = f"Falha ao remover {label} (ID {item_id}): {response.status_code}"
+                    error_messages.append(error_msg)
+            except requests.exceptions.ConnectionError:
+                error_messages.append(f"Erro de conexão ao remover {label}.")
+            except Exception as e:
+                error_messages.append(f"Erro genérico ao remover {label} (ID {item_id}): {str(e)}")
+        
+        if success_count > 0:
+            results.append(f"{success_count} {label} removido(a)s.")
+        if error_messages:
+            results.extend(error_messages)
+
+    # Separação de campos simples e listas
+    simple_updates = {}
+    
+    for field, value in updates.items():
+        if field in strict_writable_fields:
+            simple_updates[field] = value
+        elif field == "add_allergy":
+            send_list_update("allergies", value, "Alergias")
+        elif field == "add_disease":
+            send_list_update("diseases", value, "Doenças")
+        elif field == "add_intolerance":
+            send_list_update("intolerances", value, "Intolerâncias")
+        elif field == "add_dietary_preference":
+            send_list_update("dietary-preferences", value, "Preferências Alimentares")
+        elif field == "add_surgery":
+            send_list_update("surgeries", value, "Cirurgias")
+        elif field == "remove_allergy":
+            remove_list_update("allergies", value, "Alergias")
+        elif field == "remove_disease":
+            remove_list_update("diseases", value, "Doenças")
+        elif field == "remove_intolerance":
+            remove_list_update("intolerances", value, "Intolerâncias")
+        elif field == "remove_dietary_preference":
+            remove_list_update("dietary-preferences", value, "Preferências Alimentares")
+        elif field == "remove_surgery":
+            remove_list_update("surgeries", value, "Cirurgias")
+        else:
+            ignored_fields.append(field)
+
+    # Processamento de campos simples (PUT no perfil inteiro)
+    if simple_updates:
+        url_profile = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}"
+        
+        try:
+            get_response = requests.get(url_profile, headers=headers)
+            
+            if get_response.status_code == 200:
+                current_data = get_response.json()
+                # Atualiza o dicionário atual com os novos valores
+                updated_data = current_data.copy()
+                
+                for field, new_value in simple_updates.items():
+                    updated_data[field] = new_value
+
+                # Remove campos de metadados que o backend não aceita no PUT
+                fields_to_remove = [
+                    'id', 'userId', 'userName', 'genderDescription', 'goalDescription',
+                    'qualitySleepDesc', 'sleepDescription', 'bowelHabitsDesc', 
+                    'stressLevelDesc', 'alcConsumpDesc', 'hydrationLevelDesc',
+                    'imc', 'age', 'createdAt', 'updatedAt'
+                ]
+                
+                for field in fields_to_remove:
+                    updated_data.pop(field, None)
+                
+                # Envia o PUT
+                response = requests.put(url_profile, json=updated_data, headers=headers)
+                
+                if response.status_code in [200, 204]:
+                    results.append("Dados básicos atualizados.")
+                else:
+                    results.append(f"Erro ao atualizar dados básicos: {response.status_code} - {response.text}")
+            else:
+                results.append(f"Erro ao buscar perfil atual para merge: {get_response.status_code}")
+                
+        except requests.exceptions.ConnectionError:
+            return "ERRO CRÍTICO: Não foi possível conectar ao servidor backend em localhost:8080."
+        except Exception as e:
+            results.append(f"Erro de execução: {str(e)}")
+    
+    if not results and not ignored_fields:
+        return "Processado, mas nenhuma alteração foi enviada ao backend."
+
+    final_msg = " | ".join(results)
+    if ignored_fields:
+        final_msg += f" (Campos ignorados: {ignored_fields})"
+        
+    return final_msg
+
+# Criação da Tool
+update_health_profile_tool = FunctionTool(func=update_health_profile)
+def get_meal_plan_tool(user_id: int, auth_token: str):
+    """
+    Busca o plano alimentar ativo do usuário utilizando o user_id.
+    Retorna o JSON completo do plano.
+    
+    Args:
+        user_id (int): O ID do usuário.
+        auth_token (str): O token de autenticação (Bearer token).
+    """
+    headers = {
+        "Authorization": auth_token,
+        "Accept": "application/json"
+    }
+    
+    try:
+        # Adicionado headers na requisição
+        response = requests.get(
+            f"{BACKEND_API_URL}/meal-plans", 
+            params={'userId': user_id},
+            headers=headers
+        )
+        
+        if response.status_code == 200:
+            plans = response.json()
+            
+            if isinstance(plans, list):
+                if len(plans) > 0:
+                    return plans[0] 
+                else:
+                    return "Nenhum plano encontrado para este usuário."
+            elif isinstance(plans, dict):
+                if 'mealList' in plans or 'id' in plans:
+                    return plans
+                
+            return f"Formato de resposta inesperado: {str(plans)}"
+        elif response.status_code == 403:
+            return "Erro 403: Acesso negado. Verifique se o token de autenticação é válido."
+        else:
+            return f"Erro ao buscar plano: {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Erro de conexão ao buscar plano: {str(e)}"
+
+def update_meal_plan_tool(plan_id: int, plan_data: dict, auth_token: str):
+    """
+    Atualiza um plano alimentar existente.
+    
+    Args:
+        plan_id (int): O ID do plano.
+        plan_data (dict): O JSON do plano.
+        auth_token (str): O token de autenticação.
+    """
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": auth_token
+    }
+    
+    try:
+        # Adicionado auth_token nos headers
+        response = requests.put(
+            f"{BACKEND_API_URL}/meal-plans/{plan_id}", 
+            json=plan_data, 
+            headers=headers
+        )
+        
+        if response.status_code == 200 or response.status_code == 204:
+            return "Plano alimentar atualizado com sucesso!"
+        elif response.status_code == 403:
+            return "Erro 403: Acesso negado ao tentar salvar."
+        else:
+            return f"Erro ao atualizar plano: {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Erro de conexão ao atualizar plano: {str(e)}"

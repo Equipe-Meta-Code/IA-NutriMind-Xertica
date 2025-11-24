@@ -10,7 +10,8 @@ from .specialists import (
     nutri_agent,
     recipe_agent,
     meal_plan_agent,
-    image_analysis_agent
+    image_analysis_agent,
+    edit_agent
 )
 
 load_dotenv()
@@ -71,6 +72,11 @@ root_agent = Agent(
         - [IMAGEM] "Quantas calorias tem este prato?"
         - [IMAGEM] "Identifique os ingredientes desta imagem."
         - [IMAGEM] "Me ajude a analisar a qualidade nutricional desta refeição."
+        
+    - EditAgent: Especialista em **edição do perfil de saúde** do usuário.
+        Use este agente para atualizar ou adicionar informações do perfil de saúde do usuário.
+        Ex: "Quero ganhar massa muscular", "Durmo mal", "Não bebo", "Tenho alergia a lactose", "Engordei 3kg", "Minha profissão é professor", "Estou tomando remédio para tireoide", "Agora peso 60 kg".
+        Sempre repasse a mensagem no formato: "User ID: [ID] | Auth: [TOKEN] | Pergunta: [PERGUNTA]"
 
     Instruções para você, NutriMind:
     1. Entenda o que o usuário quer.
@@ -158,7 +164,8 @@ root_agent = Agent(
         nutri_agent,
         recipe_agent,
         meal_plan_agent,
-        image_analysis_agent
+        image_analysis_agent,
+        edit_agent
     ],
     tools=[health_profile_tool]
 )
