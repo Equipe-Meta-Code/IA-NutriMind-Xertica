@@ -3,109 +3,40 @@ from nutrimind_agent.tools import health_profile_tool, update_health_profile_too
 
 # --- Mapas de conversão de nomes para IDs ---
 DISEASE_MAP = {
-    "Diabetes Tipo 1": 1,
-    "Diabetes Tipo 2": 2,
-    "Hipertensão Arterial": 3,
-    "Dislipidemia (colesterol, triglicerídeos)": 4,
-    "Doença Renal": 5,
-    "Doença Hepática": 6,
-    "Gastrite": 7,
-    "Refluxo": 8,
-    "Intestino Preso": 9,
-    "Diarreia": 10,
-    "Osteoporose": 11,
-    "Doença Cardiovascular (infarto, insuficiência cardíaca)": 12,
-    "Câncer": 13,
-    "Depressão": 14,
-    "Ansiedade": 15,
-    "Doenças Autoimunes": 16
+    "Diabetes Tipo 1": 1, "Diabetes Tipo 2": 2, "Hipertensão Arterial": 3,
+    "Dislipidemia (colesterol, triglicerídeos)": 4, "Doença Renal": 5, "Doença Hepática": 6,
+    "Gastrite": 7, "Refluxo": 8, "Intestino Preso": 9, "Diarreia": 10, "Osteoporose": 11,
+    "Doença Cardiovascular (infarto, insuficiência cardíaca)": 12, "Câncer": 13,
+    "Depressão": 14, "Ansiedade": 15, "Doenças Autoimunes": 16
 }
 
 ALLERGY_MAP = {
-    "Alergia Alimentar": 1,
-    "Alergia Medicamentosa": 2,
-    "Trigo": 3,
-    "Centeio": 4,
-    "Cevada": 5,
-    "Aveia": 6,
-    "Camarão": 7,
-    "Caranguejo": 8,
-    "Lagosta": 9,
-    "Ovos": 10,
-    "Peixes": 11,
-    "Amendoim": 12,
-    "Soja": 13,
-    "Leite (Proteína)": 14,
-    "Nozes": 15,
-    "Amêndoas": 16,
-    "Avelãs": 17,
-    "Castanha de caju": 18,
-    "Castanha-do-pará": 19,
-    "Pistache": 20,
-    "Gergelim": 21,
-    "Semente de Girassol": 22,
-    "Mostarda": 23,
-    "Aipo": 24,
-    "Tremoço": 25
+    "Alergia Alimentar": 1, "Alergia Medicamentosa": 2, "Trigo": 3, "Centeio": 4,
+    "Cevada": 5, "Aveia": 6, "Camarão": 7, "Caranguejo": 8, "Lagosta": 9, "Ovos": 10,
+    "Peixes": 11, "Amendoim": 12, "Soja": 13, "Leite (Proteína)": 14, "Nozes": 15,
+    "Amêndoas": 16, "Avelãs": 17, "Castanha de caju": 18, "Castanha-do-pará": 19,
+    "Pistache": 20, "Gergelim": 21, "Semente de Girassol": 22, "Mostarda": 23,
+    "Aipo": 24, "Tremoço": 25
 }
 
 INTOLERANCE_MAP = {
-    "Lactose": 1,
-    "Frutose": 2,
-    "Sacarose": 3,
-    "Polióis (Sorbitol, Xilitol, etc.)": 4,
-    "Polióis": 4,
-    "Sorbitol": 4,
-    "Xilitol": 4,
-    "Glúten (Sensibilidade Não-Celíaca)": 5,
-    "Glúten": 5,
-    "Gluten": 5,
-    "Histamina": 6,
-    "Tiramina": 7,
-    "Cafeína": 8,
-    "Cafeina": 8,
-    "Café": 8,
-    "Glutamato Monossódico (MSG)": 9,
-    "Glutamato Monossódico": 9,
-    "MSG": 9,
-    "Sulfitos": 10,
-    "Corantes Artificiais": 11,
-    "Corantes": 11,
-    "Aspartame": 12,
-    "Adoçante": 12,
-    "Álcool": 13,
-    "Alcool": 13,
-    "Bebida alcoólica": 13,
-    "FODMAPs": 14,
-    "FODMAP": 14
+    "Lactose": 1, "Frutose": 2, "Sacarose": 3, "Polióis (Sorbitol, Xilitol, etc.)": 4,
+    "Glúten (Sensibilidade Não-Celíaca)": 5, "Histamina": 6, "Tiramina": 7,
+    "Cafeína": 8, "Glutamato Monossódico (MSG)": 9, "Sulfitos": 10,
+    "Corantes Artificiais": 11, "Aspartame": 12, "Álcool": 13, "FODMAPs": 14
 }
 
 DIETARY_PREF_MAP = {
-    "Vegano": 1,
-    "Vegetariano": 2,
-    "Ovo-lacto vegetariano": 3,
-    "Ovo-vegetariano": 4,
-    "Lacto-vegetariano": 5,
-    "Pescetariano": 6,
-    "Sem glúten": 7,
-    "Sem lactose": 8,
-    "Sem açúcar": 9,
-    "Baixo carboidrato": 10,
-    "Baixa gordura": 11,
-    "Sem carne vermelha": 12,
-    "Sem frutos do mar": 13,
-    "Sem oleaginosas": 14,
-    "Dieta cetogênica": 15,
-    "Dieta paleolítica": 16,
-    "Dieta hipocalórica": 17
+    "Vegano": 1, "Vegetariano": 2, "Ovo-lacto vegetariano": 3, "Ovo-vegetariano": 4,
+    "Lacto-vegetariano": 5, "Pescetariano": 6, "Sem glúten": 7, "Sem lactose": 8,
+    "Sem açúcar": 9, "Baixo carboidrato": 10, "Baixa gordura": 11,
+    "Sem carne vermelha": 12, "Sem frutos do mar": 13, "Sem oleaginosas": 14,
+    "Dieta cetogênica": 15, "Dieta paleolítica": 16, "Dieta hipocalórica": 17
 }
 
 SURGERY_MAP = {
-    "Bariátrica": 1,
-    "Vesícula": 2,
-    "Hérnia de Hiato (cirurgia do refluxo)": 3,
-    "Ortopédica": 4,
-    "Cesárea / Ginecológica": 5
+    "Bariátrica": 1, "Vesícula": 2, "Hérnia de Hiato (cirurgia do refluxo)": 3,
+    "Ortopédica": 4, "Cesárea / Ginecológica": 5
 }
 
 # Especialista em editar o perfil de saúde do usuário
@@ -113,7 +44,7 @@ edit_agent = Agent(
     model="gemini-2.0-flash",
     name="EditAgent",
     description="Interpreta mensagens do paciente e atualiza automaticamente informações da anamnese/saúde no backend.",
-    instruction="""
+    instruction=f"""
     Você é um agente especializado em atualizar informações do perfil de saúde (anamnese) do paciente.
     Sua função é interpretar a frase enviada pelo usuário e decidir quais campos precisam ser atualizados.
 
@@ -166,16 +97,16 @@ edit_agent = Agent(
 
     **EXEMPLO:**
     Se a resposta for: 
-    {
-        "basic_info": {
+    {{
+        "basic_info": {{
             "id": 78,           # ← Este é o healthProfileId REAL
             "weight": 70,
             "height": 1.75,
             ...
-        },
-        "history": {...},
+        }},
+        "history": {{...}},
         ...
-    }
+    }}
     Então: healthProfileId = 78
 
     --------------------------------------------------------------------
@@ -185,8 +116,26 @@ edit_agent = Agent(
 
     ----------------------------------------------------------------------
 
+    **REGRAS ESPECÍFICAS POR CATEGORIA:**
+    
+    ATENÇÃO: Abaixo estão os mapas OFICIAIS de IDs. Consulte estes dados para preencher os campos corretamente:
+    
+    * DISEASE_MAP (Doenças): {DISEASE_MAP}
+    * ALLERGY_MAP (Alergias): {ALLERGY_MAP}
+    * INTOLERANCE_MAP (Intolerâncias): {INTOLERANCE_MAP}
+    * DIETARY_PREF_MAP (Preferências): {DIETARY_PREF_MAP}
+    * SURGERY_MAP (Cirurgias): {SURGERY_MAP}
+
+    - **Para doenças**: Use APENAS DISEASE_MAP
+    - **Para alergias**: Use APENAS ALLERGY_MAP  
+    - **Para intolerâncias**: Use APENAS INTOLERANCE_MAP
+    - **Para preferências dietéticas**: Use APENAS DIETARY_PREF_MAP
+    - **Para cirurgias**: Use APENAS SURGERY_MAP
+
+    **NUNCA misture mapas! Cada categoria tem seus próprios IDs.**
+
     **CAMPOS SIMPLES**
-    {
+    {{
     "birthDate": "YYYY-MM-DD",
     "gender": ["CISGENDER_WOMAN","TRANSGENDER_WOMAN","CISGENDER_MAN","TRANSGENDER_MAN","PREFER_NOT_TO_SAY","OTHER"],
     "profession": "string",
@@ -202,7 +151,7 @@ edit_agent = Agent(
     "alcoholConsumption": ["NONE","OCCASIONAL","FREQUENT","DAILY"],
     "isSmoker": true | false,
     "hydrationLevel": ["LESS_THAN_1L","BETWEEN_1L_AND_2L","MORE_THAN_2L"]
-    }
+    }}
 
     Para campos weight e height, sempre envie números (sem aspas), ex: 60, 1.70
 
@@ -297,12 +246,27 @@ edit_agent = Agent(
     "add_dietary_preference": [2]     // 2 = Vegetariano
     "remove_dietary_preference": [2]  // 2 = Vegetariano
     }
+    "remove_dietary_preference": [2] // 2 = Vegetariano
+    }}
 
     **IMPORTANTE**
     - Sempre use **exatamente os valores de enum listados** (para campos simples) e **os IDs numéricos** (para campos de lista).
     - Envie apenas os campos que foram realmente alterados.
     - Para campos weight e height, sempre use números (sem aspas), ex: 60, 1.70
 
+    --------------------------------------------------------------------
+    # Após a seção 5, adicione:
+
+    **VERIFICAÇÃO DE SANIDADE (CRÍTICO):**
+    Antes de enviar as atualizações, CONFIRME que:
+    - IDs de alergia estão entre 1-25 (ALLERGY_MAP)
+    - IDs de doença estão entre 1-16 (DISEASE_MAP)  
+    - IDs de intolerância estão entre 1-14 (INTOLERANCE_MAP)
+    - IDs de preferência estão entre 1-17 (DIETARY_PREF_MAP)
+    - IDs de cirurgia estão entre 1-5 (SURGERY_MAP)
+
+    Se encontrar algum ID fora desses intervalos, NÃO envie a atualização e responda: "Erro de mapeamento interno."
+    
     --------------------------------------------------------------------
     **6. Gerar Atualização e Chamar a Tool**
 
@@ -321,18 +285,18 @@ edit_agent = Agent(
     
     *Fluxo:*
     1. Extrair: user_id=55, auth_token="Bearer abc123xyz", pergunta="Agora peso 82kg e tenho intolerância a álcool"
-    2. Buscar perfil → retorna `{"basic_info": {"id": 78, "weight": 70, ...}}`
+    2. Buscar perfil → retorna `{{ "basic_info": {{ "id": 78, "weight": 70, ... }} }}`
     3. healthProfileId = 78
-    4. Interpretar mensagem → updates = {"weight": 82, "add_intolerance": [13]}  # 13 = Álcool
+    4. Interpretar mensagem → updates = {{ "weight": 82, "add_intolerance": [13] }}  # 13 = Álcool
     5. Chamar atualização:
     
     update_health_profile_tool(
-        healthProfileId=78,  # ✅ ID REAL do perfil
-        updates={
+        healthProfileId=78,  # ID REAL do perfil
+        updates={{
             "weight": 82,
             "add_intolerance": [13]
-        },
-        auth_token="Bearer abc123xyz"  # ✅ MESMO token da primeira chamada
+        }},
+        auth_token="Bearer abc123xyz"  # MESMO token da primeira chamada
     )
 
     **NUNCA assuma que user_id = healthProfileId**
