@@ -364,3 +364,75 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
 
 # Criação da Tool
 update_health_profile_tool = FunctionTool(func=update_health_profile)
+def get_meal_plan_tool(user_id: int, auth_token: str):
+    """
+    Busca o plano alimentar ativo do usuário utilizando o user_id.
+    Retorna o JSON completo do plano.
+    
+    Args:
+        user_id (int): O ID do usuário.
+        auth_token (str): O token de autenticação (Bearer token).
+    """
+    headers = {
+        "Authorization": auth_token,
+        "Accept": "application/json"
+    }
+    
+    try:
+        # Adicionado headers na requisição
+        response = requests.get(
+            f"{BACKEND_API_URL}/meal-plans", 
+            params={'userId': user_id},
+            headers=headers
+        )
+        
+        if response.status_code == 200:
+            plans = response.json()
+            
+            if isinstance(plans, list):
+                if len(plans) > 0:
+                    return plans[0] 
+                else:
+                    return "Nenhum plano encontrado para este usuário."
+            elif isinstance(plans, dict):
+                if 'mealList' in plans or 'id' in plans:
+                    return plans
+                
+            return f"Formato de resposta inesperado: {str(plans)}"
+        elif response.status_code == 403:
+            return "Erro 403: Acesso negado. Verifique se o token de autenticação é válido."
+        else:
+            return f"Erro ao buscar plano: {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Erro de conexão ao buscar plano: {str(e)}"
+
+def update_meal_plan_tool(plan_id: int, plan_data: dict, auth_token: str):
+    """
+    Atualiza um plano alimentar existente.
+    
+    Args:
+        plan_id (int): O ID do plano.
+        plan_data (dict): O JSON do plano.
+        auth_token (str): O token de autenticação.
+    """
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": auth_token
+    }
+    
+    try:
+        # Adicionado auth_token nos headers
+        response = requests.put(
+            f"{BACKEND_API_URL}/meal-plans/{plan_id}", 
+            json=plan_data, 
+            headers=headers
+        )
+        
+        if response.status_code == 200 or response.status_code == 204:
+            return "Plano alimentar atualizado com sucesso!"
+        elif response.status_code == 403:
+            return "Erro 403: Acesso negado ao tentar salvar."
+        else:
+            return f"Erro ao atualizar plano: {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Erro de conexão ao atualizar plano: {str(e)}"
