@@ -203,12 +203,15 @@ save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)
 def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) -> str:
     """
     Atualiza os dados do perfil de saúde.
-    Versão completa - trata tanto adição quanto remoção para listas.
+    Versão completa - trata tanto adição quanto remoção para listas e campos simples.
     """
     
+    # Validação básica
     if not auth_token:
         return "Erro: Token de autenticação não fornecido."
-    
+    if not isinstance(healthProfileId, int):
+        return f"Erro: healthProfileId inválido ({healthProfileId})."
+
     strict_writable_fields = {
         "birthDate", "gender", 
         "profession", "weight", "height", "goal", 
@@ -223,13 +226,17 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
     
     headers = {
         "Content-Type": "application/json",
-        "Authorization": auth_token
+        "Authorization": auth_token if auth_token.startswith("Bearer ") else f"Bearer {auth_token}"
     }
 
+    # Função auxiliar para POST (Adicionar itens em listas)
     def send_list_update(endpoint_suffix, ids_list, label):
         success_count = 0
         error_messages = []
         
+        if not isinstance(ids_list, list):
+            ids_list = [ids_list]
+
         for item_id in ids_list:
             url = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}/{endpoint_suffix}/{item_id}"
             try:
@@ -237,22 +244,25 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
                 if response.status_code in [200, 201, 204]:
                     success_count += 1
                 else:
-                    error_msg = f"Erro ao adicionar {label} (ID {item_id}): {response.status_code} - {response.text}"
+                    error_msg = f"Falha ao adicionar {label} (ID {item_id}): {response.status_code}"
                     error_messages.append(error_msg)
-                    print(f"DEBUG - {error_msg}")
+            except requests.exceptions.ConnectionError:
+                error_messages.append(f"Erro de conexão ao tentar acessar {url}. O backend está online?")
             except Exception as e:
-                error_msg = f"Erro de conexão em {label} (ID {item_id}): {str(e)}"
-                error_messages.append(error_msg)
-                print(f"DEBUG - {error_msg}")
+                error_messages.append(f"Erro genérico em {label} (ID {item_id}): {str(e)}")
         
         if success_count > 0:
-            results.append(f"{success_count} {label} adicionado(a)s com sucesso.")
+            results.append(f"{success_count} {label} adicionado(a)s.")
         if error_messages:
             results.extend(error_messages)
 
+    # Função auxiliar para DELETE (Remover itens de listas)
     def remove_list_update(endpoint_suffix, ids_list, label):
         success_count = 0
         error_messages = []
+
+        if not isinstance(ids_list, list):
+            ids_list = [ids_list]
         
         for item_id in ids_list:
             url = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}/{endpoint_suffix}/{item_id}"
@@ -261,19 +271,19 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
                 if response.status_code in [200, 204]:
                     success_count += 1
                 else:
-                    error_msg = f"Erro ao remover {label} (ID {item_id}): {response.status_code} - {response.text}"
+                    error_msg = f"Falha ao remover {label} (ID {item_id}): {response.status_code}"
                     error_messages.append(error_msg)
-                    print(f"DEBUG - {error_msg}")
+            except requests.exceptions.ConnectionError:
+                error_messages.append(f"Erro de conexão ao remover {label}.")
             except Exception as e:
-                error_msg = f"Erro de conexão em {label} (ID {item_id}): {str(e)}"
-                error_messages.append(error_msg)
-                print(f"DEBUG - {error_msg}")
+                error_messages.append(f"Erro genérico ao remover {label} (ID {item_id}): {str(e)}")
         
         if success_count > 0:
-            results.append(f"{success_count} {label} removido(a)s com sucesso.")
+            results.append(f"{success_count} {label} removido(a)s.")
         if error_messages:
             results.extend(error_messages)
 
+    # Separação de campos simples e listas
     simple_updates = {}
     
     for field, value in updates.items():
@@ -302,6 +312,7 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
         else:
             ignored_fields.append(field)
 
+    # Processamento de campos simples (PUT no perfil inteiro)
     if simple_updates:
         url_profile = f"{BACKEND_API_URL}/api/health-profiles/{healthProfileId}"
         
@@ -310,12 +321,13 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
             
             if get_response.status_code == 200:
                 current_data = get_response.json()
+                # Atualiza o dicionário atual com os novos valores
                 updated_data = current_data.copy()
                 
                 for field, new_value in simple_updates.items():
-                    if field in strict_writable_fields:
-                        updated_data[field] = new_value
+                    updated_data[field] = new_value
 
+                # Remove campos de metadados que o backend não aceita no PUT
                 fields_to_remove = [
                     'id', 'userId', 'userName', 'genderDescription', 'goalDescription',
                     'qualitySleepDesc', 'sleepDescription', 'bowelHabitsDesc', 
@@ -326,22 +338,23 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
                 for field in fields_to_remove:
                     updated_data.pop(field, None)
                 
-                print(f"Enviando PUT para atualizar perfil: {updated_data}")
+                # Envia o PUT
                 response = requests.put(url_profile, json=updated_data, headers=headers)
                 
                 if response.status_code in [200, 204]:
-                    results.append("Dados do perfil atualizados com sucesso.")
+                    results.append("Dados básicos atualizados.")
                 else:
-                    error_detail = response.text
-                    results.append(f"Falha ao atualizar perfil: {response.status_code} - {error_detail}")
+                    results.append(f"Erro ao atualizar dados básicos: {response.status_code} - {response.text}")
             else:
-                results.append(f"Erro ao buscar dados atuais: {get_response.status_code}")
+                results.append(f"Erro ao buscar perfil atual para merge: {get_response.status_code}")
                 
+        except requests.exceptions.ConnectionError:
+            return "ERRO CRÍTICO: Não foi possível conectar ao servidor backend em localhost:8080."
         except Exception as e:
-            results.append(f"Erro de conexão no perfil: {str(e)}")
+            results.append(f"Erro de execução: {str(e)}")
     
     if not results and not ignored_fields:
-        return "Nenhuma alteração necessária."
+        return "Processado, mas nenhuma alteração foi enviada ao backend."
 
     final_msg = " | ".join(results)
     if ignored_fields:
@@ -349,4 +362,5 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
         
     return final_msg
 
+# Criação da Tool
 update_health_profile_tool = FunctionTool(func=update_health_profile)
