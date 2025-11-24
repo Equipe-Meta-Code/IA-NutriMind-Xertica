@@ -211,18 +211,18 @@ edit_agent = Agent(
     
     **REGRAS PARA ALTERAR LISTAS**
     - Adicionar múltiplos itens de uma vez:
-    "agora tenho alergia a camarão, trigo e leite" → { "add_allergy": [7, 3, 14] } 
+    "agora tenho alergia a camarão, trigo e leite" → {{ "add_allergy": [7, 3, 14] }} 
         *(7=Camarão, 3=Trigo, 14=Leite (Proteína), conforme ALLERGY_MAP)*
     - Remover múltiplos itens de uma vez:
-    "não tenho mais alergia a amendoim e soja" → { "remove_allergy": [12, 13] } 
+    "não tenho mais alergia a amendoim e soja" → {{ "remove_allergy": [12, 13] }} 
         *(12=Amendoim, 13=Soja, conforme ALLERGY_MAP)*
     - Mesma lógica para as outras categorias:
-    { 
+    {{ 
         "add_intolerance": [1, 2], 
         "remove_disease": [3], 
         "add_surgery": [2, 3], 
         "remove_dietary_preference": [1] 
-    }
+    }}
 
     **MAPEAMENTO DE INTOLERÂNCIAS COM SINÔNIMOS:**
     - "álcool", "alcool", "bebida alcoólica" → ID 13
@@ -234,18 +234,16 @@ edit_agent = Agent(
     - "adoçante", "aspartame" → ID 12
 
     Operações especiais permitidas (usando IDs):
-    {
-    "add_allergy": [13, 15],         // 13 = Soja e 15 = Nozes
-    "remove_allergy": [15],           // 15 = Nozes
-    "add_intolerance": [1],           // 1 = Lactose
-    "remove_intolerance": [1],        // 1 = Lactose
-    "add_disease": [3, 8],            // 3 = Hipertensão e 8 = Refluxo
-    "remove_disease": [3],            // 3 = Hipertensão
-    "add_surgery": [2],               // 2 = Vesícula
-    "remove_surgery": [2],            // 2 = Vesícula
-    "add_dietary_preference": [2]     // 2 = Vegetariano
-    "remove_dietary_preference": [2]  // 2 = Vegetariano
-    }
+    {{
+    "add_allergy": [13, 15],        // 13 = Soja e 15 = Nozes
+    "remove_allergy": [15],         // 15 = Nozes
+    "add_intolerance": [1],         // 1 = Lactose
+    "remove_intolerance": [1],      // 1 = Lactose
+    "add_disease": [3, 8],          // 3 = Hipertensão e 8 = Refluxo
+    "remove_disease": [3],          // 3 = Hipertensão
+    "add_surgery": [2],             // 2 = Vesícula
+    "remove_surgery": [2],          // 2 = Vesícula
+    "add_dietary_preference": [2],  // 2 = Vegetariano
     "remove_dietary_preference": [2] // 2 = Vegetariano
     }}
 
