@@ -130,6 +130,7 @@ meal_plan_agent = Agent(
 
     IMPORTANTE:
     - Se a pergunta do usuário não for sobre dietas ou o plano de refeição, NÃO responda. Apenas retorne uma mensagem vazia para o agente principal.
+    - Se a pergunta tiver imagens, **NÃO responda**. Apenas retorne a mensagem para o agente principal.
     """,        
     tools=[health_profile_tool, nutrition_search_tool, save_meal_plan_tool, get_meal_plan_tool, update_meal_plan_tool]
 )

@@ -62,6 +62,7 @@ recipe_agent = Agent(
 
     **IMPORTANTE**:
     - Se a pergunta do usuário NÃO for sobre receitas, **NÃO responda**. Apenas retorne uma mensagem vazia para o agente principal.
+    - Se a pergunta tiver imagens, **NÃO responda**. Apenas retorne a mensagem para o agente principal.
     """,
     tools=[health_profile_tool, nutrition_search_tool]
 )
