@@ -10,6 +10,7 @@ from .specialists import (
     nutri_agent,
     recipe_agent,
     meal_plan_agent,
+    image_analysis_agent,
     edit_agent
 )
 
@@ -63,6 +64,15 @@ root_agent = Agent(
         - "Quais alimentos você recomenda para ganho de massa muscular?"
         - "Eu furtei minha dieta, o que eu faço?"
 
+    - ImageAnalysisAgent: Especialista em **análise de imagens de alimentos**.
+        Use este agente para perguntas relacionadas a imagens enviadas pelo usuário.
+        EXEMPLOS:
+        - [IMAGEM]
+        - [IMAGEM] "O que é este alimento na foto?"
+        - [IMAGEM] "Quantas calorias tem este prato?"
+        - [IMAGEM] "Identifique os ingredientes desta imagem."
+        - [IMAGEM] "Me ajude a analisar a qualidade nutricional desta refeição."
+        
     - EditAgent: Especialista em **edição do perfil de saúde** do usuário.
         Use este agente para atualizar ou adicionar informações do perfil de saúde do usuário.
         Ex: "Quero ganhar massa muscular", "Durmo mal", "Não bebo", "Tenho alergia a lactose", "Engordei 3kg", "Minha profissão é professor", "Estou tomando remédio para tireoide", "Agora peso 60 kg".
@@ -154,6 +164,7 @@ root_agent = Agent(
         nutri_agent,
         recipe_agent,
         meal_plan_agent,
+        image_analysis_agent,
         edit_agent
     ],
     tools=[health_profile_tool]
