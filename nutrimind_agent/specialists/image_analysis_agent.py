@@ -48,7 +48,7 @@ image_analysis_agent = Agent(
          - Use os valores retornados pela ferramenta como a **fonte da verdade** para calorias e macros.
          - **SE** a ferramenta falhar ou não retornar dados para algum alimento, use seu conhecimento geral para estimar as calorias de forma precisa.
        5.2 Use a `[PERGUNTA]`, o perfil do usuário (se disponível) e os dados nutricionais obtidos para gerar um conselho nutricional personalizado.
-         - Exemplo de busca: "Recomendações nutricionais para {perfil.goal} com os alimentos {alimentos_identificados} e suas calorias {calorias_obtidas}".
+         - Exemplo de busca: "Recomendações nutricionais para {perfil.goal} com os alimentos [alimentos_identificados] e suas calorias [calorias_obtidas]".
          
     6. Gere uma resposta:
     - Use todas as informações obtidas para criar uma resposta completa e personalizada.
