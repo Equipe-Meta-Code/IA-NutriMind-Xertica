@@ -56,20 +56,181 @@ image_runner = Runner(
     app_name=IMAGE_APP_NAME
 )
 
-async def process_image_analysis(prompt_parts):
+def fetch_session_messages_from_backend(session_id: str, limit: int = 20, authorization: str | None = None):
+    """
+    busca as últimas mensagens da sessão no backend Java.
+    """
+    try:
+        url = f"{BACKEND_API_URL}/api/chat/sessions/{session_id}/messages?size={limit}&page=0"
+        headers = {"Accept": "application/json"}
+        if authorization:
+            headers["Authorization"] = authorization
+        resp = requests.get(url, headers=headers, timeout=6)
+        if resp.status_code == 200:
+            return resp.json()
+        if resp.status_code == 404:
+            print("[INFO] Nenhum histórico encontrado para esta sessão (primeiro acesso).")
+            return []
+        else:
+            print(f"[WARN] Erro ao buscar mensagens do backend: {resp.status_code} - {resp.text}")
+            return []
+    except requests.RequestException as e:
+        print(f"[ERROR] Exceção ao buscar mensagens do backend: {e}")
+        return []
+
+# --- Rota da API ---
+@app.route('/api/chat', methods=['POST'])
+def chat_handler():
+    """
+    o frontend chama essa rota sempre que o usuário envia uma mensagem
+    """
+    user_message = ""
+    session_id = ""
+    user_id = ""
+    authorization = ""
+    user_name = ""
+    image_file = None
+
+    if request.is_json:
+        # Caso 1: Requisição apenas JSON (texto puro)
+        data = request.get_json()
+        user_message = data.get('userMessage')
+        session_id = data.get('sessionId')
+        user_id = data.get('userId')
+        authorization = data.get('authorization')
+        user_name = data.get('userName')
+    else:
+        # Caso 2: Multipart/form-data (pode ter imagem)
+        user_message = request.form.get('userMessage')
+        session_id = request.form.get('sessionId')
+        user_id = request.form.get('userId')
+        authorization = request.headers.get('Authorization') or request.form.get('authorization')
+        user_name = request.form.get('userName')
+        
+        # Pega a imagem se existir
+        if 'image' in request.files:
+            image_file = request.files['image']
+    
+    # Validação básica
+    if not session_id or not user_id:
+        return jsonify({'error': 'sessionId e userId são obrigatórios.'}), 400
+
+    try:
+        response_text = asyncio.run(
+            handle_conversation_turn(user_message, user_id, session_id, authorization, user_name, image_file=image_file)
+        )
+        return jsonify({'reply': response_text}) # envia resposta final do agente para o frontend json
+    except Exception as e:
+        import traceback
+        print(f"Ocorreu um erro crítico durante a execução do agente: {e}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+async def handle_conversation_turn(user_message: str, user_id: str, session_id: str, authorization: str, user_name: str, image_file=None) -> str | None:
+    # busca ou cria a sessão (o histórico do chat)
+    session = await session_service.get_session(
+        app_name=APP_NAME, user_id=user_id, session_id=session_id
+    )
+    if session is None:
+        session = await session_service.create_session(
+            app_name=APP_NAME,
+            user_id=user_id,
+            session_id=session_id,
+            state={"authorization": authorization, "user_id": user_id}
+        )
+
+    # busca histórico da sessão
+    HISTORY_LIMIT = 6
+    raw_backend_response = fetch_session_messages_from_backend(session_id=session_id, limit=HISTORY_LIMIT, authorization=authorization)
+
+    # se a resposta for um dict e contiver a lista de mensagens
+    if isinstance(raw_backend_response, dict) and "content" in raw_backend_response:
+        backend_messages = raw_backend_response["content"]
+    else:
+        backend_messages = raw_backend_response  # se já for uma lista
+
+    # formata para o prompt
+    def format_message_for_prompt(msg):
+        # senderType pode ser "USER" ou "ASSISTANT" 
+        sender = str(msg.get('senderType', 'USER')).upper()
+        label = "Usuário" if "USER" in sender else "Assistente"
+        content = msg.get('content', '')
+        return f"{label}: {content}"
+    
+    # formata todo o histórico e texto
+    conversation_history = "\n".join(format_message_for_prompt(m) for m in backend_messages[-HISTORY_LIMIT:]) if backend_messages else "(sem histórico)"
+
+    # montar prompt para o agente
+    prompt_for_agent = f"""
+    - User ID: {user_id}
+    - User Name: {user_name}
+    - Session ID: {session_id}
+    - Authorization: {authorization} 
+    
+    Contexto (histórico das últimas {HISTORY_LIMIT} mensagens):
+    {conversation_history}
+
+    Nova mensagem do usuário:
+    "{user_message}"
+    """
+
+    # monta as PARTES da mensagem (Texto + Imagem Opcional)
+    message_parts = []
+
+    # Adiciona a imagem primeiro (se houver), boas práticas do Gemini sugerem imagem antes ou junto do texto
+    if image_file:
+        image_bytes = image_file.read()
+        mime_type = image_file.mimetype
+        
+        # cria o blob para o ADK
+        image_part = types.Part(
+            inline_data=types.Blob(mime_type=mime_type, data=image_bytes)
+        )
+        message_parts.append(image_part)
+        print(f"[INFO] Imagem anexada à mensagem. Tipo: {mime_type}")
+
+    # adiciona o texto
+    message_parts.append(types.Part(text=prompt_for_agent))
+
+    # esse texto é passado ao root_agent como tipo role=user
+    content = types.Content(role='user', parts=message_parts)
+    final_response_text = "Desculpe, não consegui gerar uma resposta no momento."
+
+    # envia a nova mensagem do usuário para o runner
+    async for event in runner.run_async(
+        user_id=user_id,
+        session_id=session_id,
+        new_message=content
+    ):
+        try:
+            print(f"Evento recebido: Autor='{event.author}', Conteúdo='{getattr(event.content, 'parts', None)}'")
+        except Exception:
+            print("Evento recebido (impossível printar conteúdo)")
+
+        if event.content and event.content.parts:
+            if hasattr(event.content.parts[0], "text"):
+                final_response_text = event.content.parts[0].text
+            
+    return final_response_text
+
+async def process_image_analysis(prompt_parts, auth_token, user_id):
     """Processa análise de imagem usando o runner do ADK com sessão descartável"""
     final_response_text = "Desculpe, não consegui analisar a imagem."
     
-    # ids únicos para isolamento total
-    temp_user_id = "temp_user_" + str(uuid.uuid4())
+    # id único para isolamento total
     temp_session_id = "temp_session_" + str(uuid.uuid4())
+    target_user_id = user_id if user_id else "temp_user_" + str(uuid.uuid4())
     
     try:
         # cria sessão
         await image_session_service.create_session(
             app_name=IMAGE_APP_NAME,
-            user_id=temp_user_id,
-            session_id=temp_session_id
+            user_id=target_user_id,
+            session_id=temp_session_id,
+            state={
+                "authorization": auth_token, 
+                "user_id": target_user_id
+            }
         )
     except Exception as e:
         print(f"[ERROR] Erro ao criar sessão: {e}")
@@ -79,7 +240,7 @@ async def process_image_analysis(prompt_parts):
     
     try:
         async for event in image_runner.run_async(
-            user_id=temp_user_id,
+            user_id=target_user_id,
             session_id=temp_session_id,
             new_message=content
         ):
@@ -89,24 +250,24 @@ async def process_image_analysis(prompt_parts):
                     
     except Exception as e:
         error_msg = str(e)
-        print(f"[ERROR] Erro no runner: {error_msg}")
-        
-        # tratamento amigável para limite de cota
-        if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            final_response_text = "Estou recebendo muitas fotos agora! Por favor, aguarde 1 minuto e tente novamente."
-        else:
-            final_response_text = "Tive um problema técnico ao analisar a imagem. Tente novamente."
-    
+        print(f"[ERROR] Erro no runner de imagem: {error_msg}")
+        final_response_text = json.dumps({
+            "description": "Erro técnico na análise.", 
+            "analysis": "Tive um problema ao processar sua imagem. Tente novamente.",
+            "totalCalories": 0, 
+            "foods": []
+        })
+
     finally:
         try:
             # limpeza da sessão na memória do InMemorySessionService
             # duas abordagens para garantir remoção
             if hasattr(image_session_service, 'delete_session'):
-                await image_session_service.delete_session(
-                    app_name=IMAGE_APP_NAME, 
-                    user_id=temp_user_id, 
-                    session_id=temp_session_id
-                )
+                try:
+                    await image_session_service.delete_session(session_id=temp_session_id)
+                except TypeError:
+                    # Fallback se a assinatura for diferente
+                    await image_session_service.delete_session(temp_session_id)
                 print(f"[INFO] Sessão {temp_session_id} removida via delete_session.")
             
             # segunda abordagem: remoção direta do dicionário interno
@@ -142,125 +303,6 @@ async def process_image_analysis(prompt_parts):
 
     return final_response_text
 
-def fetch_session_messages_from_backend(session_id: str, limit: int = 20, authorization: str | None = None):
-    """
-    busca as últimas mensagens da sessão no backend Java.
-    """
-    try:
-        url = f"{BACKEND_API_URL}/api/chat/sessions/{session_id}/messages?size={limit}&page=0"
-        headers = {"Accept": "application/json"}
-        if authorization:
-            headers["Authorization"] = authorization
-        resp = requests.get(url, headers=headers, timeout=6)
-        if resp.status_code == 200:
-            return resp.json()
-        if resp.status_code == 404:
-            print("[INFO] Nenhum histórico encontrado para esta sessão (primeiro acesso).")
-            return []
-        else:
-            print(f"[WARN] Erro ao buscar mensagens do backend: {resp.status_code} - {resp.text}")
-            return []
-    except requests.RequestException as e:
-        print(f"[ERROR] Exceção ao buscar mensagens do backend: {e}")
-        return []
-
-# --- Rota da API ---
-@app.route('/api/chat', methods=['POST'])
-def chat_handler():
-    """
-    o frontend chama essa rota sempre que o usuário envia uma mensagem
-    """
-    data = request.get_json() #pega o json que o frontend enviou
-    required_keys = ['userMessage', 'sessionId', 'userId', 'authorization', 'userName'] # verifica se o front enviou as chaves obrigatórias
-    
-    if not data or not all(key in data for key in required_keys):
-        return jsonify({'error': f'As chaves {required_keys} são obrigatórias.'}), 400
-    
-    user_message = data['userMessage']
-    session_id = data['sessionId']
-    user_id = data['userId']
-    authorization = data['authorization']
-    user_name = data['userName']
-
-    try:
-        response_text = asyncio.run(
-            handle_conversation_turn(user_message, user_id, session_id, authorization, user_name)
-        )
-        return jsonify({'reply': response_text}) # envia resposta final do agente para o frontend json
-    except Exception as e:
-        import traceback
-        print(f"Ocorreu um erro crítico durante a execução do agente: {e}")
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
-
-async def handle_conversation_turn(user_message: str, user_id: str, session_id: str, authorization: str, user_name: str) -> str | None:
-    # busca ou cria a sessão (o histórico do chat)
-    session = await session_service.get_session(
-        app_name=APP_NAME, user_id=user_id, session_id=session_id
-    )
-    if session is None:
-        session = await session_service.create_session(
-            app_name=APP_NAME,
-            user_id=user_id,
-            session_id=session_id,
-            state={"authorization": authorization, "user_id": user_id}
-        )
-
-    # busca histórico da sessão
-    HISTORY_LIMIT = 6
-    raw_backend_response = fetch_session_messages_from_backend(session_id=session_id, limit=HISTORY_LIMIT, authorization=authorization)
-
-    # se a resposta for um dict e contiver a lista de mensagens
-    if isinstance(raw_backend_response, dict) and "content" in raw_backend_response:
-        backend_messages = raw_backend_response["content"]
-    else:
-        backend_messages = raw_backend_response  # se já for uma lista
-
-    # formata para o prompt
-    def format_message_for_prompt(msg):
-        # senderType pode ser "USER" ou "ASSISTANT" 
-        sender = str(msg.get('senderType', 'USER')).upper()
-        label = "Usuário" if "USER" in sender else "Assistente"
-        return f"{label}: {msg.get('content', '')}"
-    
-    # formata todo o histórico e texto
-    conversation_history = "\n".join(format_message_for_prompt(m) for m in backend_messages[-HISTORY_LIMIT:]) if backend_messages else "(sem histórico)"
-
-    # montar prompt para o agente
-    prompt_for_agent = f"""
-    - User ID: {user_id}
-    - User Name: {user_name}
-    - Session ID: {session_id}
-    - Authorization: {authorization} 
-    
-    Contexto (histórico das últimas {HISTORY_LIMIT} mensagens):
-    {conversation_history}
-
-    Nova mensagem do usuário:
-    "{user_message}"
-    """
-
-    # esse texto é passado ao root_agent como tipo role=user
-    content = types.Content(role='user', parts=[types.Part(text=prompt_for_agent)])
-    final_response_text = "Desculpe, não consegui gerar uma resposta no momento."
-
-    # envia a nova mensagem do usuário para o runner
-    async for event in runner.run_async(
-        user_id=user_id,
-        session_id=session_id,
-        new_message=content
-    ):
-        try:
-            print(f"Evento recebido: Autor='{event.author}', Conteúdo='{getattr(event.content, 'parts', None)}'")
-        except Exception:
-            print("Evento recebido (impossível printar conteúdo)")
-
-        if event.content and event.content.parts:
-            if hasattr(event.content.parts[0], "text"):
-                final_response_text = event.content.parts[0].text
-            
-    return final_response_text
-
 @app.route('/api/analyze-image', methods=['POST'])
 def analyze_image_handler():
     """
@@ -276,6 +318,13 @@ def analyze_image_handler():
         image_file = request.files['image']
         
         prompt_text = request.form.get('prompt', "")
+
+        auth_token = request.headers.get('Authorization') or request.form.get('authorization')
+        user_id = request.form.get('userId')
+
+        if not auth_token:
+            print("[WARN] Token não fornecido para análise de imagem. Perfil não será carregado.")
+            # Não paramos o processo, mas a ferramenta de perfil vai falhar 
 
         if not prompt_text or not prompt_text.strip():
             print("[INFO] Prompt vazio recebido. Aplicando instrução padrão.")
@@ -298,11 +347,11 @@ def analyze_image_handler():
         
         prompt_parts = [
             image_artifact,
-            types.Part(text=f"Contexto do usuário: {prompt_text}")
+            types.Part(text=f"Mensagem do usuário sobre a imagem: {prompt_text}")
         ]
         
-        response_text = asyncio.run(process_image_analysis(prompt_parts))
-        
+        response_text = asyncio.run(process_image_analysis(prompt_parts, auth_token, user_id))
+
         raw_text = response_text
         
         if "```json" in raw_text:
@@ -319,6 +368,7 @@ def analyze_image_handler():
             print(f"[WARN] Resposta não é JSON válido, usando como texto: {raw_text}")
             analysis_data = {
                 "description": raw_text,
+                "analysis": raw_text, 
                 "totalCalories": 0,
                 "foods": []
             }
