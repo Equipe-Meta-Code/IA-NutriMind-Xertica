@@ -9,7 +9,8 @@ from .tools import health_profile_tool
 from .specialists import (
     nutri_agent,
     recipe_agent,
-    meal_plan_agent
+    meal_plan_agent,
+    image_analysis_agent
 )
 
 load_dotenv()
@@ -61,6 +62,15 @@ root_agent = Agent(
         - "Me ajude a montar um plano de refeições para perda de peso."
         - "Quais alimentos você recomenda para ganho de massa muscular?"
         - "Eu furtei minha dieta, o que eu faço?"
+
+    - ImageAnalysisAgent: Especialista em **análise de imagens de alimentos**.
+        Use este agente para perguntas relacionadas a imagens enviadas pelo usuário.
+        EXEMPLOS:
+        - [IMAGEM]
+        - [IMAGEM] "O que é este alimento na foto?"
+        - [IMAGEM] "Quantas calorias tem este prato?"
+        - [IMAGEM] "Identifique os ingredientes desta imagem."
+        - [IMAGEM] "Me ajude a analisar a qualidade nutricional desta refeição."
 
     Instruções para você, NutriMind:
     1. Entenda o que o usuário quer.
@@ -148,6 +158,7 @@ root_agent = Agent(
         nutri_agent,
         recipe_agent,
         meal_plan_agent,
+        image_analysis_agent
     ],
     tools=[health_profile_tool]
 )
