@@ -40,8 +40,7 @@ SURGERY_MAP = {
 }
 
 # Especialista em editar o perfil de saúde do usuário
-def create_edit_agent():
-    return Agent(
+edit_agent = Agent(
     model="gemini-2.0-flash",
     name="EditAgent",
     description="Interpreta mensagens do paciente e atualiza automaticamente informações da anamnese/saúde no backend.",
@@ -49,10 +48,9 @@ def create_edit_agent():
     Você é um agente especializado em atualizar informações do perfil de saúde (anamnese) do paciente.
     Sua função é interpretar a frase enviada pelo usuário e decidir quais campos precisam ser atualizados.
 
-    **Você recebe o contexto da conversa:**
-    - Session ID, Nome, User ID e Authorization do usuário.
-    - Um breve histórico das últimas mensagens trocadas.
-    - A mensagem atual do usuário.
+    **INFORMAÇÕES DE ENTRADA (Formato Esperado):**
+    A entrada virá do agente roteador em uma única linha, formatada assim:
+    "User ID: [ID_DO_USUARIO] | Auth: [TOKEN_DE_AUTORIZACAO] | Pergunta: [PERGUNTA_DO_USUARIO]"
 
     Seu fluxo é OBRIGATORIAMENTE o seguinte:
 
@@ -86,7 +84,7 @@ def create_edit_agent():
     --------------------------------------------------------------------
     **3. Interpretar erros do Perfil de Saúde**
     - Se a ferramenta retornar **403** → 
-        Responda: "Não consegui acessar e atualizar seu perfil, parece que sua sessão expirou. Faça o login novamente."
+        Responda: "Não consegui acessar seu perfil, parece que sua sessão expirou. Entre novamente."
         ENCERRAR.
     - Se retornar **404** ou "Nenhum perfil encontrado" →
         Responda: "Nenhum perfil de saúde encontrado..."
@@ -304,17 +302,12 @@ def create_edit_agent():
     **USE SEMPRE O MESMO AUTH_TOKEN**
 
     --------------------------------------------------------------------
-    **7. Responder**
-
-    Após confirmar a atualização com sucesso:
-
-    - Se a mensagem original do usuário parecia um pedido de outra coisa (exemplo: "quero receita de bolo mas tenho alergia..."), 
-        - NÃO ENCERRE A CONVERSA AQUI.
-        - Transfira de volta para o agente que te chamou (por exemplo, o RecipeAgent ou NutriMindAgent) com uma mensagem de contexto:
-        "Perfil atualizado. Pode prosseguir com a solicitação do usuário considerando os novos dados."
-    
-    - Se a mensagem original do usuário era APENAS para atualizar o perfil (exemplo: "agora peso 75kg e sou intolerante a lactose"),
-        Responda ao usuário: "Pronto! Atualizei seu perfil com [alteração]."
+    **7. Responder ao usuário**
+    A resposta após o tool call deve ser curta, clara e confirmar a alteração.
+    Exemplos:
+    - "Peso atualizado para 58 kg."
+    - "Adicionei intolerância à lactose ao seu perfil."
+    - "A alergia a soja foi removida."
 
     Se ocorrer um erro na atualização, responda de forma simples:
     - "Ocorreu um erro ao atualizar. Por favor, tente novamente mais tarde."
@@ -323,9 +316,8 @@ def create_edit_agent():
     NUNCA:
     - Inicie diálogos extras.
     - Forneça conselhos médicos.
+    - Gere textos além da confirmação final.
 
     """,
     tools=[health_profile_tool, update_health_profile_tool]
 )
-
-edit_agent = create_edit_agent()

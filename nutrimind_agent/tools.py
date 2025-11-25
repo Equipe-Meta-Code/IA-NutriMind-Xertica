@@ -3,6 +3,8 @@ import chromadb
 import json
 from sentence_transformers import SentenceTransformer
 from google.adk.tools import FunctionTool
+from datetime import datetime, timedelta, timezone
+
 
 PERSIST_DIRECTORY = "chroma_db"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
@@ -436,3 +438,146 @@ def update_meal_plan_tool(plan_id: int, plan_data: dict, auth_token: str):
             return f"Erro ao atualizar plano: {response.status_code} - {response.text}"
     except Exception as e:
         return f"Erro de conexão ao atualizar plano: {str(e)}"
+    
+def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_items: str, new_detailed_items: list[dict], auth_token: str):
+    """
+    Ferramenta inteligente para atualizar APENAS UMA refeição no plano, mantendo as outras intactas.
+    
+    Args:
+        user_id (int): ID do usuário.
+        day_of_week (str): Dia da semana (ex: "Segunda-Feira").
+        meal_name (str): Nome da refeição (ex: "Jantar", "Almoço").
+        new_items (str): Nova descrição resumida da refeição.
+        new_detailed_items (list[dict]): Lista de dicionários contendo os detalhes dos novos alimentos. 
+                                         Cada dicionário deve ter chaves: 'food', 'quantity', 'calories'.
+        auth_token (str): Token de autenticação.
+    """
+    
+    # 1. Tratamento Robusto do Token (Correção do erro 403)
+    if auth_token:
+        clean_token = auth_token.strip()
+        if not clean_token.startswith("Bearer "):
+            clean_token = f"Bearer {clean_token}"
+    else:
+        return "Erro: Token de autenticação não fornecido."
+
+    # Cabeçalhos específicos para LEITURA (GET) - Sem Content-Type
+    headers_get = {
+        "Authorization": clean_token,
+        "Accept": "application/json"
+    }
+
+    # Cabeçalhos específicos para ESCRITA (PUT) - Com Content-Type
+    headers_put = {
+        "Authorization": clean_token,
+        "Accept": "application/json",
+        "Content-Type": "application/json"
+    }
+    
+    try:
+        # --- PASSO 1: Buscar o plano atual (GET) ---
+        # Usamos BACKEND_API_URL que já deve estar definido no topo do arquivo
+        get_response = requests.get(
+            f"{BACKEND_API_URL}/meal-plans", 
+            params={'userId': user_id}, 
+            headers=headers_get
+        )
+        
+        if get_response.status_code != 200:
+            return f"Erro ao buscar plano original: {get_response.status_code} - {get_response.text}"
+            
+        plans = get_response.json()
+        current_plan = plans[0] if isinstance(plans, list) and plans else plans if isinstance(plans, dict) else None
+        
+        if not current_plan:
+            return "Plano não encontrado para este usuário."
+
+        # --- PASSO 2: Preparar o objeto para o PUT ---
+        plan_id = current_plan.get('id')
+        update_payload = {
+            "userId": current_plan.get('userId'),
+            "title": current_plan.get('title'),
+            "goal": current_plan.get('goal'),
+            "description": current_plan.get('description'),
+            "meals": [] 
+        }
+
+        # --- PASSO 3: Iterar e substituir a refeição alvo ---
+        meal_found = False
+        original_list = current_plan.get('mealList', []) or current_plan.get('meals', [])
+        
+        for meal in original_list:
+            # Copia limpa
+            clean_meal = {
+                "name": meal.get('name'),
+                "time": meal.get('time'),
+                "dayOfWeek": meal.get('dayOfWeek'),
+                "items": meal.get('items'),
+                "detailedItems": []
+            }
+            
+            # Copia itens detalhados originais
+            for item in meal.get('detailedItems', []):
+                clean_meal['detailedItems'].append({
+                    "food": item.get('food'),
+                    "quantity": item.get('quantity'),
+                    "calories": item.get('calories')
+                })
+
+            # Verifica se é a refeição que queremos alterar
+            # Compara ignorando maiúsculas/minúsculas
+            if (meal.get('dayOfWeek', '').strip().lower() == day_of_week.strip().lower() and 
+                meal.get('name', '').strip().lower() == meal_name.strip().lower()):
+                
+                # Substitui pelos novos dados vindos da IA
+                clean_meal['items'] = new_items
+                clean_meal['detailedItems'] = new_detailed_items 
+                meal_found = True
+                print(f"DEBUG: Atualizando refeição: {day_of_week} - {meal_name}")
+
+            update_payload['meals'].append(clean_meal)
+
+        if not meal_found:
+            return f"Não encontrei a refeição '{meal_name}' na '{day_of_week}' para substituir. Verifique se os nomes estão exatos."
+
+        # --- PASSO 4: Enviar a atualização (PUT) ---
+        put_response = requests.put(
+            f"{BACKEND_API_URL}/meal-plans/{plan_id}", 
+            json=update_payload, 
+            headers=headers_put
+        )
+
+        if put_response.status_code in [200, 204]:
+            return "Sucesso! A refeição foi atualizada no plano alimentar."
+        else:
+            return f"Erro no backend ao salvar: {put_response.status_code} - {put_response.text}"
+
+    except Exception as e:
+        return f"Erro técnico na ferramenta update_single_meal: {str(e)}"
+
+# ... (Certifique-se de registrar a tool no final do arquivo) ...
+update_single_meal_tool = FunctionTool(func=update_single_meal_tool)
+
+
+def get_current_date_str() -> str:
+    """
+    Retorna a data, hora e dia da semana atuais no fuso de Brasília (UTC-3).
+    Use esta ferramenta SEMPRE que precisar saber 'que dia é hoje', 'amanhã' ou verificar o horário atual.
+    """
+    # Define fuso horário de Brasília (UTC-3)
+    brasilia_tz = timezone(timedelta(hours=-3))
+    now = datetime.now(brasilia_tz)
+    
+    # Mapeia para os nomes usados no seu JSON
+    days_map = {
+        0: "Segunda-Feira", 1: "Terça-Feira", 2: "Quarta-Feira", 3: "Quinta-Feira",
+        4: "Sexta-Feira", 5: "Sábado", 6: "Domingo"
+    }
+    
+    day_name = days_map[now.weekday()]
+    date_str = now.strftime("%d/%m/%Y %H:%M")
+    
+    return f"Agora são {date_str} (Horário de Brasília). Hoje é {day_name}."
+
+# Registre a ferramenta
+get_current_date_tool = FunctionTool(func=get_current_date_str)

@@ -1,11 +1,6 @@
 from google.adk.agents import Agent
 from nutrimind_agent.tools import health_profile_tool, nutrition_search_tool
 
-# importa o agente de edição de perfil
-from .edit_agent import create_edit_agent
-# cria uma instância do agente de edição de perfil
-recipe_edit_child = create_edit_agent()
-
 # Especialista em gerar receitas personalizadas
 recipe_agent = Agent(
     model="gemini-2.0-flash",
@@ -38,14 +33,8 @@ recipe_agent = Agent(
         - Exemplo: "Gostaria de outra ideia? Me diz quais são as suas preferências ou restrições").
                 
         CASO 3: Perfil ENCONTRADO (Se a ferramenta retornar um perfil):
-        - Compare as informações mencionadas pelo usuário na [PERGUNTA] com as do perfil.
-            Se o usuário mencionar uma alergia, doença, objetivo ou restrição que NÃO está no perfil, 
-            - Exemplo: O perfil não diz nada sobre ovos, mas o usuário disse "Tenho alergia a ovos".
-                Não gere uma receita por agora, o perfil precisa ser corrigido primeiro.
-                Transfira o usuário para o agente `edit_agent` para que ele atualize o perfil do usuário dizendo: "Recebi uma informação nova sobre você. Vou atualizar seu perfil primeiro para garantir sua segurança."
-                Quando o perfil for atualizado, você será notificado e poderá continuar o processo de criação da receita.
-            Se todas as informações do usuário estiverem consistentes com o perfil, prossiga para o passo 4.
-
+        - Guarde as informações do perfil (ex: { 'goal': 'perda de peso', ... }).
+        
     4. Busque informações:
     - Use a `[PERGUNTA]` e o Perfil do usuário (se disponível) para fazer uma consulta inteligente ao seu conhecimento interno.
     - Chame a ferramenta `nutrition_search_tool`.
@@ -75,6 +64,5 @@ recipe_agent = Agent(
     - Se a pergunta do usuário NÃO for sobre receitas, **NÃO responda**. Apenas retorne uma mensagem vazia para o agente principal.
     - Se a pergunta tiver imagens, **NÃO responda**. Apenas retorne a mensagem para o agente principal.
     """,
-    tools=[health_profile_tool, nutrition_search_tool],
-    sub_agents=[recipe_edit_child]
+    tools=[health_profile_tool, nutrition_search_tool]
 )

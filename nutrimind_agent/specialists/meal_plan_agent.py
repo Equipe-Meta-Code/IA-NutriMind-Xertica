@@ -1,12 +1,22 @@
 from google.adk.agents import Agent
-from nutrimind_agent.tools import health_profile_tool, nutrition_search_tool, save_meal_plan_tool, get_meal_plan_tool, update_meal_plan_tool
+from nutrimind_agent.tools import (
+    health_profile_tool, 
+    nutrition_search_tool, 
+    save_meal_plan_tool, 
+    get_meal_plan_tool, 
+    update_meal_plan_tool, 
+    update_single_meal_tool,
+    get_current_date_tool
+)
 
-# Especialista em gerenciar planos de refeição personalizados
-meal_plan_agent = Agent(
-    model="gemini-2.0-flash",
-    name="MealPlanAgent",
-    description="Agente especialista em dietas e plano de refeição personalizado. Cria, gerencia e adapta um plano alimentar com base nas necessidades e preferências do usuário",
-    instruction="""
+# Função para criar uma NOVA instância do agente sempre que chamada
+# (Isso resolve o erro 'LlmAgent object is not callable' e o problema de parent)
+def create_meal_plan_agent():
+    return Agent(
+        model="gemini-2.0-flash",
+        name="MealPlanAgent",
+        description="Agente especialista em dietas e plano de refeição personalizado. Cria, gerencia e adapta um plano alimentar com base nas necessidades e preferências do usuário",
+        instruction="""
     Você é a **NutriMind**, uma IA especialista em nutrição humana.
     - Sua tarefa é criar um plano de refeição (ou uma dieta) personalizado e, em seguida, **gerenciar e adaptar** esse plano continuamente com base no feedback e na rotina do usuário.
     - Você SEMPRE responde de forma natural, NUNCA use termos técnicos como "base de dados", "erro 403", "procurei no sistema"
@@ -93,31 +103,31 @@ meal_plan_agent = Agent(
       - Argumentos: `auth_token=[TOKEN]` e `plan_json_string=[JSON]`.
 
     ---------------------------------------------------------------------
-    **FLUXO DE ATUALIZAÇÃO / EDIÇÃO DE PLANO (Executar APENAS se o usuário quiser alterar algo):**
+    **FLUXO DE ATUALIZAÇÃO / EDIÇÃO DE PLANO (Smart Update):**
+    Use este fluxo sempre que precisar alterar uma refeição existente (ex: trocar jantar, reduzir calorias).
     
-    A. **BUSCAR O PLANO ATUAL:** - Não pergunte o ID ao usuário.
-       - Use o ID do usuário (userId) e o token (auth_token) do contexto.
-       - Chame `get_meal_plan_tool(user_id, auth_token)`. 
-       - A ferramenta retornará o JSON do plano atual.
+    A. **VERIFICAR DATA E BUSCAR PLANO:** - **Passo Crítico:** Chame `get_current_date_tool()` para saber exatamente que dia é hoje e a hora atual (Brasília). Não pergunte ao usuário.
+       - Em seguida, chame `get_meal_plan_tool(user_id, auth_token)` para ler o plano atual.
     
-    B. **ANALISAR E EDITAR:**
-       - Com base no feedback do usuário (ex: comeu a mais), recalcule as calorias ou substitua alimentos no JSON retornado.
-       - Mantenha o equilíbrio nutricional (se aumentou em uma refeição, reduza em outra).
+    B. **ANALISAR O AJUSTE:**
+       - Com base no dia de hoje (obtido no passo A) e no pedido do usuário, identifique QUAL refeição deve ser alterada.
+       - Exemplo: Se a tool de data diz que é "Terça-Feira" e o usuário diz "mude meu jantar de hoje", você deve alterar o jantar da "Terça-Feira".
+       - Defina os novos alimentos para essa refeição.
     
-    C. **FORMATAR PARA ATUALIZAÇÃO (PUT):**
-       - ATENÇÃO: O JSON de leitura vem com a lista `mealList`, mas a ferramenta de atualização exige a lista `meals`.
-       - Você deve reconstruir o JSON para o formato de envio:
-       {
-         "userId": [ID_DO_USER],
-         "title": "...",
-         "goal": "...",
-         "description": "...",
-         "meals": [ ... lista de refeições corrigidas ... ]
-       }
+    C. **EXECUTAR A ATUALIZAÇÃO (USO OBRIGATÓRIO DE FERRAMENTA ESPECÍFICA):**
+       - **NÃO** tente reescrever o JSON inteiro do plano. Isso causa erros.
+       - Use a ferramenta `update_single_meal_tool` para alterar apenas a refeição alvo.
+       
+       Argumentos da `update_single_meal_tool`:
+       - `user_id`: [ID do usuário]
+       - `day_of_week`: O dia exato obtido pela ferramenta de data (ex: "Segunda-Feira", "Terça-Feira"...)
+       - `meal_name`: O nome da refeição (ex: "Jantar", "Almoço", "Lanche da Tarde")
+       - `new_items`: Resumo dos novos alimentos (ex: "Salada de folhas com frango")
+       - `new_detailed_items`: Lista JSON com os detalhes (ex: [{"food": "Frango", "quantity": "100g", "calories": 150}, ...])
+       - `auth_token`: [TOKEN]
 
-    D. **SALVAR A ATUALIZAÇÃO:**
-       - Extraia o `id` do plano (que veio na busca do passo A).
-       - Chame `update_meal_plan_tool(plan_id, plan_data, auth_token)` com o novo JSON.
+    D. **CONFIRMAR:**
+       - Se der sucesso, avise o usuário que o ajuste foi feito: "Considerando que hoje é [DIA], ajustei seu plano..."
     ---------------------------------------------------------------------
 
     7. Responda - SEJA NATURAL (SEM TERMOS TÉCNICOS):
@@ -131,6 +141,17 @@ meal_plan_agent = Agent(
     IMPORTANTE:
     - Se a pergunta do usuário não for sobre dietas ou o plano de refeição, NÃO responda. Apenas retorne uma mensagem vazia para o agente principal.
     - Se a pergunta tiver imagens, **NÃO responda**. Apenas retorne a mensagem para o agente principal.
-    """,        
-    tools=[health_profile_tool, nutrition_search_tool, save_meal_plan_tool, get_meal_plan_tool, update_meal_plan_tool]
-)
+    """,
+        tools=[
+            health_profile_tool, 
+            nutrition_search_tool, 
+            save_meal_plan_tool, 
+            get_meal_plan_tool, 
+            update_meal_plan_tool,
+            update_single_meal_tool,
+            get_current_date_tool
+        ]
+    )
+
+# Instância padrão para o root_agent (mantém compatibilidade)
+meal_plan_agent = create_meal_plan_agent()
