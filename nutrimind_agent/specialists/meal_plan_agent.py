@@ -9,8 +9,6 @@ from nutrimind_agent.tools import (
     get_current_date_tool
 )
 
-# Função para criar uma NOVA instância do agente sempre que chamada
-# (Isso resolve o erro 'LlmAgent object is not callable' e o problema de parent)
 def create_meal_plan_agent():
     return Agent(
         model="gemini-2.0-flash",
@@ -153,5 +151,4 @@ def create_meal_plan_agent():
         ]
     )
 
-# Instância padrão para o root_agent (mantém compatibilidade)
 meal_plan_agent = create_meal_plan_agent()

@@ -1,6 +1,6 @@
 from google.adk.agents import Agent
 from ..tools import health_profile_tool, nutrition_search_tool
-# IMPORTANTE: Importamos a FUNÇÃO de criação para evitar conflito de instância
+
 from .meal_plan_agent import create_meal_plan_agent
 
 # Especialista em análise de imagens nutricionais
@@ -57,8 +57,7 @@ image_analysis_agent = Agent(
        5.2 Compile os dados:
          - Calcule o **TOTAL DE CALORIAS** somando os itens.
 
-    ---------------------------------------------------------------------
-    **PASSO 6: GERAÇÃO DA RESPOSTA (OBRIGATÓRIO SEGUIR ESTE FORMATO)**
+    6. GERAÇÃO DA RESPOSTA (OBRIGATÓRIO SEGUIR ESTE FORMATO)
     
     Independentemente de o usuário ter confirmado que comeu ou ser apenas uma dúvida, você DEVE gerar uma resposta completa com os seguintes elementos:
 
@@ -96,8 +95,6 @@ image_analysis_agent = Agent(
     **IMPORTANTE**:
       - Se a pergunta do usuário NÃO for sobre análise de imagens, **NÃO responda**. Apenas retorne uma mensagem vazia para o agente principal.
     """,
-    # Chamamos a função para criar uma NOVA instância, evitando o erro de parent duplicado
-    # Mantemos o sub_agent caso precise futuramente, mas a lógica agora foca na resposta textual
     sub_agents=[create_meal_plan_agent()], 
     tools=[health_profile_tool, nutrition_search_tool]
 )

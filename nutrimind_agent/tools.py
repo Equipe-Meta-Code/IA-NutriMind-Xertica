@@ -453,7 +453,7 @@ def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_
         auth_token (str): Token de autenticação.
     """
     
-    # 1. Tratamento Robusto do Token (Correção do erro 403)
+    # Tratamento Robusto do Token
     if auth_token:
         clean_token = auth_token.strip()
         if not clean_token.startswith("Bearer "):
@@ -475,8 +475,7 @@ def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_
     }
     
     try:
-        # --- PASSO 1: Buscar o plano atual (GET) ---
-        # Usamos BACKEND_API_URL que já deve estar definido no topo do arquivo
+        # Buscar o plano atual (GET)
         get_response = requests.get(
             f"{BACKEND_API_URL}/meal-plans", 
             params={'userId': user_id}, 
@@ -492,7 +491,7 @@ def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_
         if not current_plan:
             return "Plano não encontrado para este usuário."
 
-        # --- PASSO 2: Preparar o objeto para o PUT ---
+        # Preparar o objeto para o PUT
         plan_id = current_plan.get('id')
         update_payload = {
             "userId": current_plan.get('userId'),
@@ -502,7 +501,7 @@ def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_
             "meals": [] 
         }
 
-        # --- PASSO 3: Iterar e substituir a refeição alvo ---
+        # Iterar e substituir a refeição alvo
         meal_found = False
         original_list = current_plan.get('mealList', []) or current_plan.get('meals', [])
         
@@ -540,7 +539,7 @@ def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_
         if not meal_found:
             return f"Não encontrei a refeição '{meal_name}' na '{day_of_week}' para substituir. Verifique se os nomes estão exatos."
 
-        # --- PASSO 4: Enviar a atualização (PUT) ---
+        # Enviar a atualização (PUT)
         put_response = requests.put(
             f"{BACKEND_API_URL}/meal-plans/{plan_id}", 
             json=update_payload, 
@@ -555,7 +554,6 @@ def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_
     except Exception as e:
         return f"Erro técnico na ferramenta update_single_meal: {str(e)}"
 
-# ... (Certifique-se de registrar a tool no final do arquivo) ...
 update_single_meal_tool = FunctionTool(func=update_single_meal_tool)
 
 

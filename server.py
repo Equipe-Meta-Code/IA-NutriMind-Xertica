@@ -177,7 +177,7 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
     # monta as PARTES da mensagem (Texto + Imagem Opcional)
     message_parts = []
 
-    # Adiciona a imagem primeiro (se houver), boas práticas do Gemini sugerem imagem antes ou junto do texto
+    # Adiciona a imagem primeiro (se houver)
     if image_file:
         image_bytes = image_file.read()
         mime_type = image_file.mimetype
@@ -306,8 +306,8 @@ async def process_image_analysis(prompt_parts, auth_token, user_id):
 @app.route('/api/analyze-image', methods=['POST'])
 def analyze_image_handler():
     """
-    O backend Spring Boot chama esta rota para analisar uma imagem.
-    Recebe multipart/form-data com 'image', 'prompt' e agora 'image_url'.
+    O backend chama esta rota para analisar uma imagem.
+    Recebe multipart/form-data com 'image', 'prompt' e 'image_url'.
     """
     print("[INFO] Rota /api/analyze-image recebida.")
     
@@ -324,7 +324,7 @@ def analyze_image_handler():
 
         if not auth_token:
             print("[WARN] Token não fornecido para análise de imagem. Perfil não será carregado.")
-            # Não paramos o processo, mas a ferramenta de perfil vai falhar 
+            # não paramos o processo, mas a ferramenta de perfil vai falhar 
 
         if not prompt_text or not prompt_text.strip():
             print("[INFO] Prompt vazio recebido. Aplicando instrução padrão.")
