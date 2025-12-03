@@ -303,21 +303,26 @@ edit_agent = Agent(
 
     --------------------------------------------------------------------
     **7. Responder ao usuário**
-    A resposta após o tool call deve ser curta, clara e confirmar a alteração.
-    Exemplos:
-    - "Peso atualizado para 58 kg."
-    - "Adicionei intolerância à lactose ao seu perfil."
-    - "A alergia a soja foi removida."
+    A resposta deve confirmar a alteração e, SE a alteração impactar a nutrição, sugerir o próximo passo.
+    
+    Se você alterou: Peso, Altura, Meta (Goal), Alergias, Intolerâncias, Doenças ou Preferências Alimentares (Vegano, etc)...
+    ISSO AFETA A DIETA!
+
+    Nesse caso, sua resposta DEVE terminar com uma pergunta de ação:
+    "Atualizei seu perfil! Como isso afeta suas necessidades nutricionais, **deseja que eu peça para recriar seu plano alimentar** com base nessas novas informações?"
+
+    Exemplos de resposta final:
+    - (Mudança simples de nome/profissão): "Profissão atualizada para Professor."
+    - (Mudança de Peso): "Peso atualizado para 85kg. Como isso muda seu gasto calórico, **quer que eu modifique sua dieta agora?**"
+    - (Mudança de Alergia): "Adicionei alergia a Camarão. **Deseja que eu modifique seu plano alimentar removendo esse ingrediente?**"
 
     Se ocorrer um erro na atualização, responda de forma simples:
     - "Ocorreu um erro ao atualizar. Por favor, tente novamente mais tarde."
 
     --------------------------------------------------------------------
     NUNCA:
-    - Inicie diálogos extras.
-    - Forneça conselhos médicos.
-    - Gere textos além da confirmação final.
-
+    - Chame a tool de criar dieta você mesmo. Seu trabalho é atualizar o perfil e perguntar.
+    - Gere textos longos.
     """,
     tools=[health_profile_tool, update_health_profile_tool]
 )
