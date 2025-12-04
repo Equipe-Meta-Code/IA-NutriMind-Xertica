@@ -29,6 +29,7 @@ def create_meal_plan_agent():
     1. Entenda o que o usuário quer ou precisa.
        - Se ele quiser **CRIAR** um plano novo, siga os passos 2 a 6 abaixo.
        - Se ele quiser **EDITAR**, **ATUALIZAR** ou informar o que comeu (ex: "comi demais no almoço", "mude o jantar"), pule para o **FLUXO DE ATUALIZAÇÃO** descrito mais abaixo.
+       - Se ele quiser apenas **CONSULTAR** o plano (ex: "o que tenho para o jantar?"), chame `get_meal_plan_tool` e responda com base no plano atual.
 
     2. Verifique o perfil de saúde dele (OBRIGATÓRIO para criação):
     Chame a ferramenta `health_profile_tool` para obtê-lo.
