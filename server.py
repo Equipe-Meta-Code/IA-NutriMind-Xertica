@@ -4,6 +4,22 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 import json
 import uuid
+import tempfile
+import speech_recognition as sr
+from pydub import AudioSegment
+
+project_dir = os.path.dirname(os.path.abspath(__file__))
+ffmpeg_path = os.path.join(project_dir, "ffmpeg.exe")
+ffprobe_path = os.path.join(project_dir, "ffprobe.exe")
+
+if os.path.exists(ffmpeg_path):
+    AudioSegment.converter = ffmpeg_path
+    print(f"[SETUP] FFmpeg configurado localmente: {ffmpeg_path}")
+
+if os.path.exists(ffprobe_path):
+    AudioSegment.ffprobe = ffprobe_path
+    print(f"[SETUP] FFprobe configurado localmente: {ffprobe_path}")
+# -------------------------------------------
 
 import asyncio
 import requests
@@ -78,6 +94,58 @@ def fetch_session_messages_from_backend(session_id: str, limit: int = 20, author
         print(f"[ERROR] Exceção ao buscar mensagens do backend: {e}")
         return []
 
+def transcribe_audio(audio_file):
+    """
+    Transcreve o arquivo de áudio recebido para texto usando SpeechRecognition e Google Web Speech API.
+    Converte WebM/Ogg para WAV antes de processar usando pydub.
+    """
+    recognizer = sr.Recognizer()
+    text = ""
+    temp_webm_path = None
+    temp_wav_path = None
+    
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as temp_audio:
+            audio_file.save(temp_audio.name)
+            temp_webm_path = temp_audio.name
+        temp_wav_path = temp_webm_path.replace(".webm", ".wav")
+        print(f"[INFO] Convertendo áudio de {temp_webm_path} para WAV...")
+        audio = AudioSegment.from_file(temp_webm_path)
+        audio = audio.set_channels(1).set_frame_rate(16000)
+        
+        audio.export(temp_wav_path, format="wav")
+
+        with sr.AudioFile(temp_wav_path) as source:
+            print("[INFO] Lendo arquivo WAV para reconhecimento...")
+            audio_data = recognizer.record(source)
+
+            print("[INFO] Enviando áudio para reconhecimento (Google Web Speech)...")
+            text = recognizer.recognize_google(audio_data, language="pt-BR")
+            
+    except sr.UnknownValueError:
+        print("[WARN] Áudio não compreendido pela API de reconhecimento.")
+        text = "(Áudio ininteligível)"
+    except sr.RequestError as e:
+        print(f"[ERROR] Erro na API de reconhecimento de fala: {e}")
+        text = "(Erro no serviço de transcrição)"
+    except Exception as e:
+        print(f"[ERROR] Erro genérico na transcrição/conversão: {e}")
+        
+        if "FileNotFound" in str(e) or "WinError 2" in str(e):
+            text = "(Erro: FFmpeg não encontrado. Verifique se ffmpeg.exe está na pasta do projeto)"
+        else:
+            text = f"(Erro ao processar áudio: {str(e)})"
+            
+    finally:
+        if temp_webm_path and os.path.exists(temp_webm_path):
+            try: os.remove(temp_webm_path)
+            except: pass
+        if temp_wav_path and os.path.exists(temp_wav_path):
+            try: os.remove(temp_wav_path)
+            except: pass
+            
+    return text
+
 # --- Rota da API ---
 @app.route('/api/chat', methods=['POST'])
 def chat_handler():
@@ -100,7 +168,7 @@ def chat_handler():
         authorization = data.get('authorization')
         user_name = data.get('userName')
     else:
-        # Caso 2: Multipart/form-data (pode ter imagem)
+        # Caso 2: Multipart/form-data (pode ter imagem ou áudio)
         user_message = request.form.get('userMessage')
         session_id = request.form.get('sessionId')
         user_id = request.form.get('userId')
@@ -110,6 +178,17 @@ def chat_handler():
         # Pega a imagem se existir
         if 'image' in request.files:
             image_file = request.files['image']
+            
+        # Pega o áudio se existir
+        if 'audio' in request.files:
+            print("[INFO] Arquivo de áudio detectado. Iniciando transcrição...")
+            audio_file = request.files['audio']
+            transcribed_text = transcribe_audio(audio_file)
+            print(f"[INFO] Áudio transcrito: '{transcribed_text}'")
+            if not user_message or user_message.strip() == "":
+                user_message = transcribed_text
+            else:
+                user_message = f"{user_message} (Transcrição do áudio: {transcribed_text})"
     
     # Validação básica
     if not session_id or not user_id:
@@ -369,7 +448,7 @@ def analyze_image_handler():
             analysis_data = {
                 "description": raw_text,
                 "analysis": raw_text, 
-                "totalCalories": 0,
+                "totalCalories": 0, 
                 "foods": []
             }
         
