@@ -32,6 +32,8 @@ from google.genai import types
 from google.adk.runners import Runner
 from google.adk.sessions import DatabaseSessionService, InMemorySessionService
 
+from utils.retry_runner import run_with_retry
+from utils.retry_image import analyze_image_with_retry
 from nutrimind_agent.root_agent import root_agent
 from nutrimind_agent.specialists import image_analysis_agent
 
@@ -41,6 +43,7 @@ CORS(app)
 from dotenv import load_dotenv
 load_dotenv()
 
+# configuração do banco de dados PostgreSQL
 DB_USER = os.getenv("DB_USER")
 DB_PASS = quote_plus(os.getenv("DB_PASSWORD", ""))
 DB_HOST = os.getenv("DB_HOST", "localhost")
@@ -275,8 +278,9 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
     content = types.Content(role='user', parts=message_parts)
     final_response_text = "Desculpe, não consegui gerar uma resposta no momento."
 
-    # envia a nova mensagem do usuário para o runner
-    async for event in runner.run_async(
+    # envia a mensagem do usuário ao ADK com retry
+    async for event in run_with_retry(
+        runner=runner,
         user_id=user_id,
         session_id=session_id,
         new_message=content
