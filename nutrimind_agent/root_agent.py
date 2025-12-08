@@ -39,6 +39,7 @@ root_agent = Agent(
     **Agentes especialistas disponíveis:**
     - NutriAgent: Especialista em **fatos e informações nutricionais** precisas e personalizadas.
         Use este agente para perguntas sobre nutrição, benefícios de alimentos, definições, conselhos pessoais, informações científicas e etc.
+        NÃO use esse agente se a pergunta do usuário vier acompanhada de uma imagem.
         EXEMPLOS:
         - "Quais são os benefícios do ômega-3?"
         - "Quais alimentos ajudam na memória?"

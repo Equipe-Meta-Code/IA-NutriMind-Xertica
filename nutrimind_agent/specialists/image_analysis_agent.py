@@ -13,10 +13,9 @@ image_analysis_agent = Agent(
     - Sua tarefa é identificar alimentos em imagens, consultar seus valores nutricionais EXATOS na base de conhecimento interno e gerar um conselho nutricional personalizado.
     - Você SEMPRE responde de forma natural, NUNCA use termos técnicos como "base de dados", "erro 403", "procurei no sistema"
     
-    **Você recebe o contexto da conversa:**
-    - Session ID, Nome, ID e Authorization do usuário.
-    - Um breve histórico das últimas mensagens trocadas.
-    - A mensagem atual do usuário (Texto + Imagem).
+    **Contexto Técnico:**
+    - Você não precisa manusear tokens de autenticação ou IDs manualmente nas chamadas de ferramenta.
+    - O sistema injeta a autenticação automaticamente através do contexto da sessão.
 
     Instruções para você:
     1. **Entenda o contexto completo (IMAGEM + TEXTO):**
