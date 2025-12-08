@@ -33,7 +33,6 @@ from google.adk.runners import Runner
 from google.adk.sessions import DatabaseSessionService, InMemorySessionService
 
 from utils.retry_runner import run_with_retry
-from utils.retry_image import analyze_image_with_retry
 from nutrimind_agent.root_agent import root_agent
 from nutrimind_agent.specialists import image_analysis_agent
 
@@ -149,7 +148,7 @@ def transcribe_audio(audio_file):
             
     return text
 
-# --- Rota da API ---
+# Rota principal de chat
 @app.route('/api/chat', methods=['POST'])
 def chat_handler():
     """
@@ -193,6 +192,12 @@ def chat_handler():
             else:
                 user_message = f"{user_message} (Transcrição do áudio: {transcribed_text})"
     
+    print(f"CHAT REQUEST RECEBIDO:")
+    print(f"Session ID: {session_id}")
+    print(f"User ID: {user_id}")
+    print(f"Authorization Header recebido: {'Sim' if authorization else 'NÃO (None)'}")
+    print(f"Authorization Content: {authorization[:20]}..." if authorization else "Auth Vazio")
+
     # Validação básica
     if not session_id or not user_id:
         return jsonify({'error': 'sessionId e userId são obrigatórios.'}), 400
@@ -213,13 +218,28 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
     session = await session_service.get_session(
         app_name=APP_NAME, user_id=user_id, session_id=session_id
     )
+    new_state = {
+        "auth_token": authorization, 
+        "user_id": user_id,
+        "user_name": user_name
+    }
     if session is None:
+        print(f"[SESSION] Criando nova sessão para {session_id}")
         session = await session_service.create_session(
             app_name=APP_NAME,
             user_id=user_id,
             session_id=session_id,
-            state={"authorization": authorization, "user_id": user_id}
+            state=new_state
         )
+    else:
+        # recupera estado atual (garantindo que é dict)
+        current_state = getattr(session, 'state', {})
+        if not isinstance(current_state, dict):
+            current_state = {}
+        
+        # atualiza com novos dados
+        current_state.update(new_state)
+        session.state = current_state
 
     # busca histórico da sessão
     HISTORY_LIMIT = 6
@@ -247,7 +267,6 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
     - User ID: {user_id}
     - User Name: {user_name}
     - Session ID: {session_id}
-    - Authorization: {authorization} 
     
     Contexto (histórico das últimas {HISTORY_LIMIT} mensagens):
     {conversation_history}
@@ -278,22 +297,43 @@ async def handle_conversation_turn(user_message: str, user_id: str, session_id: 
     content = types.Content(role='user', parts=message_parts)
     final_response_text = "Desculpe, não consegui gerar uma resposta no momento."
 
-    # envia a mensagem do usuário ao ADK com retry
-    async for event in run_with_retry(
-        runner=runner,
-        user_id=user_id,
-        session_id=session_id,
-        new_message=content
-    ):
-        try:
-            print(f"Evento recebido: Autor='{event.author}', Conteúdo='{getattr(event.content, 'parts', None)}'")
-        except Exception:
-            print("Evento recebido (impossível printar conteúdo)")
+    has_valid_response = False
 
-        if event.content and event.content.parts:
-            if hasattr(event.content.parts[0], "text"):
-                final_response_text = event.content.parts[0].text
-            
+    print(f"[DEBUG] Iniciando loop do Runner...")
+
+    # envia a mensagem do usuário ao ADK com retry
+    try:
+        async for event in run_with_retry(
+            runner=runner,
+            user_id=user_id,
+            session_id=session_id,
+            new_message=content
+        ):
+            try:
+                # verifica se o evento tem conteúdo e partes
+                if getattr(event, "content", None) and getattr(event.content, "parts", None):
+                    for p in event.content.parts:
+                        # se for texto, capturamos
+                        if hasattr(p, "text") and p.text:
+                            print(f"[DEBUG TEXT] Texto recebido: {p.text[:50]}...")
+                            final_response_text = p.text
+                            has_valid_response = True
+                        
+                        # se for chamada de função, apenas logamos
+                        elif hasattr(p, "function_call") and p.function_call:
+                            print(f"[DEBUG FUNCTION] Chamada de ferramenta: {p.function_call.name}")
+                            
+            except Exception as e_inner:
+                print(f"[ERROR INNER] Erro ao processar parte do evento: {e_inner}")
+
+    except Exception as e_outer:
+        print(f"[ERROR CRITICAL] Erro no loop do Runner: {e_outer}")
+        import traceback
+        traceback.print_exc()
+
+    if not has_valid_response:
+        print("[WARN] O loop terminou mas nenhum texto válido foi capturado.")
+
     return final_response_text
 
 async def process_image_analysis(prompt_parts, auth_token, user_id):
@@ -311,7 +351,7 @@ async def process_image_analysis(prompt_parts, auth_token, user_id):
             user_id=target_user_id,
             session_id=temp_session_id,
             state={
-                "authorization": auth_token, 
+                "auth_token": auth_token, 
                 "user_id": target_user_id
             }
         )
