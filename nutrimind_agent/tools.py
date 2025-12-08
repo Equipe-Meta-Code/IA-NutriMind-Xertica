@@ -2,7 +2,7 @@ import requests
 import chromadb
 import json
 from sentence_transformers import SentenceTransformer
-from google.adk.tools import FunctionTool
+from google.adk.tools import ToolContext, FunctionTool
 from datetime import datetime, timedelta, timezone
 
 
@@ -16,6 +16,46 @@ print("Modelo carregado.")
 
 # backend API URL
 BACKEND_API_URL = 'http://localhost:8081'
+
+# função auxiliar para normalizar token
+def normalize_token(token: str) -> str:
+    if not token:
+        return ""
+    token = token.strip()
+    if not token.lower().startswith("bearer "):
+        token = f"Bearer {token}"
+    return token
+
+# função auxiliar para extrair o estado da sessão corretamente
+def get_session_state(tool_context: ToolContext) -> dict:
+    """
+    Recupera o dicionário de estado da sessão de forma segura, compatível com DatabaseSessionService.
+    """
+    try:
+        session_obj = tool_context.session
+        
+        # tenta acessar o atributo .state
+        if hasattr(session_obj, 'state'):
+            state = session_obj.state
+            # se o state for none ou não for dict, retorna vazio
+            if state is None:
+                return {}
+            # se o state for uma string JSON, faz parse
+            if isinstance(state, str):
+                try:
+                    return json.loads(state)
+                except:
+                    return {}
+            return state
+            
+        # se for um dicionário direto
+        if isinstance(session_obj, dict):
+            return session_obj
+            
+        return {}
+    except Exception as e:
+        print(f"[ERROR] Falha ao recuperar estado da sessão: {e}")
+        return {}
 
 def query_nutrition_database(query: str) -> str:
     """
@@ -55,7 +95,8 @@ def _fetch_sub_data(endpoint: str, auth_token: str) -> list | dict | str:
     Função auxiliar interna para buscar dados dos sub-endpoints (alergias, doenças, etc).
     Retorna os dados se der sucesso, ou uma lista vazia/mensagem se falhar, para não quebrar o fluxo.
     """
-    headers = {"Authorization": auth_token, "Accept": "*/*"}
+    clean_token = normalize_token(auth_token)
+    headers = {"Authorization": clean_token, "Accept": "*/*"}
     try:
         response = requests.get(endpoint, headers=headers, timeout=3) # timeout curto para não demorar muito
         if response.status_code == 200:
@@ -64,7 +105,7 @@ def _fetch_sub_data(endpoint: str, auth_token: str) -> list | dict | str:
     except Exception:
         return [] # em caso de erro de conexão no sub-recurso, ignora e retorna vazio
     
-def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
+def get_user_health_profile(tool_context: ToolContext) -> dict:
     """
     Busca o perfil de saúde completo do usuário, incluindo:
     - Dados básicos (peso, altura, objetivos)
@@ -82,13 +123,26 @@ def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
 
     if not BACKEND_API_URL:
         return "Erro: A URL do serviço de backend não está configurada."
-        
+
+    state = get_session_state(tool_context)
+
+    # pega token da sessão
+    auth_token = state.get("auth_token")
+    user_id = state.get("user_id")
+
+    print(f"DEBUG TOOL: AUTH TOKEN recuperado: {'Sim' if auth_token else 'Não'}")
+    print(f"DEBUG TOOL: USER_ID recuperado: {user_id}")
+
     if not auth_token:
-        return "Erro: Nenhum token de autenticação foi fornecido."
+        # tenta recuperar de um fallback se o ADK tiver passado de outra forma
+        return "Erro: O token de autenticação não foi encontrado na sessão. Peça ao usuário para recarregar a página."
+    
+    clean_token = normalize_token(auth_token)
 
     base_endpoint = f"{BACKEND_API_URL}/api/health-profiles/me"
-    headers = {"Authorization": auth_token, "Accept": "*/*"}
+    headers = {"Authorization": clean_token, "Accept": "*/*"}
 
+    print("TOOL CONTEXT SESSION:", tool_context.session)
     print(f"Buscando perfil completo para usuário: {user_id}")
 
     try:
@@ -140,7 +194,7 @@ def get_user_health_profile(user_id: str, auth_token: str) -> dict | str:
 
 health_profile_tool = FunctionTool(func=get_user_health_profile)
 
-def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
+def save_meal_plan_to_backend(tool_context: ToolContext, plan_json_string: str):
     """
     Salva um plano alimentar (em formato JSON) no banco de dados através do backend.
 
@@ -149,6 +203,13 @@ def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
         plan_json_string (str): Uma string de texto contendo o plano alimentar 
                                    completo em formato JSON válido.
     """
+    state = get_session_state(tool_context)
+
+    auth_token = state.get("auth_token")
+    user_id = state.get("user_id")
+
+    if not auth_token:
+        return "Erro: Usuário não autenticado."
     
     endpoint_url = f"{BACKEND_API_URL}/meal-plans"
 
@@ -181,8 +242,9 @@ def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
                         weekly_meals.append(clone)
                 plan_data["meals"] = weekly_meals
         
+        clean_token = normalize_token(auth_token)
         headers = {
-            "Authorization": auth_token, 
+            "Authorization": clean_token, 
             "Content-Type": "application/json"
         }
         
@@ -202,12 +264,14 @@ def save_meal_plan_to_backend(auth_token: str, plan_json_string: str) -> str:
     
 save_meal_plan_tool = FunctionTool(func=save_meal_plan_to_backend)
 
-def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) -> str:
+def update_health_profile(tool_context: ToolContext, healthProfileId: int, updates: dict):
     """
     Atualiza os dados do perfil de saúde.
     Versão completa - trata tanto adição quanto remoção para listas e campos simples.
     """
-    
+    state = get_session_state(tool_context)
+    auth_token = state.get("auth_token")
+
     # Validação básica
     if not auth_token:
         return "Erro: Token de autenticação não fornecido."
@@ -226,9 +290,10 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
     results = []
     ignored_fields = []
     
+    clean_token = normalize_token(auth_token)
     headers = {
         "Content-Type": "application/json",
-        "Authorization": auth_token if auth_token.startswith("Bearer ") else f"Bearer {auth_token}"
+        "Authorization": clean_token
     }
 
     # Função auxiliar para POST (Adicionar itens em listas)
@@ -364,9 +429,8 @@ def update_health_profile(healthProfileId: int, updates: dict, auth_token: str) 
         
     return final_msg
 
-# Criação da Tool
 update_health_profile_tool = FunctionTool(func=update_health_profile)
-def get_meal_plan_tool(user_id: int, auth_token: str):
+def get_meal_plan_tool(tool_context: ToolContext):
     """
     Busca o plano alimentar ativo do usuário utilizando o user_id.
     Retorna o JSON completo do plano.
@@ -375,8 +439,16 @@ def get_meal_plan_tool(user_id: int, auth_token: str):
         user_id (int): O ID do usuário.
         auth_token (str): O token de autenticação (Bearer token).
     """
+    state = get_session_state(tool_context)
+    auth_token = state.get("auth_token")
+    user_id = state.get("user_id")
+
+    if not auth_token:
+        return "Erro: Usuário não autenticado."
+
+    clean_token = normalize_token(auth_token)
     headers = {
-        "Authorization": auth_token,
+        "Authorization": clean_token,
         "Accept": "application/json"
     }
     
@@ -408,7 +480,7 @@ def get_meal_plan_tool(user_id: int, auth_token: str):
     except Exception as e:
         return f"Erro de conexão ao buscar plano: {str(e)}"
 
-def update_meal_plan_tool(plan_id: int, plan_data: dict, auth_token: str):
+def update_meal_plan_tool(tool_context: ToolContext, plan_id: int, plan_data: dict):
     """
     Atualiza um plano alimentar existente.
     
@@ -417,9 +489,16 @@ def update_meal_plan_tool(plan_id: int, plan_data: dict, auth_token: str):
         plan_data (dict): O JSON do plano.
         auth_token (str): O token de autenticação.
     """
+    state = get_session_state(tool_context)
+    auth_token = state.get("auth_token")
+    
+    if not auth_token:
+        return "Erro: Token de autenticação ausente."
+    
+    clean_token = normalize_token(auth_token)
     headers = {
         "Content-Type": "application/json",
-        "Authorization": auth_token
+        "Authorization": clean_token
     }
     
     try:
@@ -439,7 +518,7 @@ def update_meal_plan_tool(plan_id: int, plan_data: dict, auth_token: str):
     except Exception as e:
         return f"Erro de conexão ao atualizar plano: {str(e)}"
     
-def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_items: str, new_detailed_items: list[dict], auth_token: str):
+def update_single_meal_tool(tool_context: ToolContext, day_of_week: str, meal_name: str, new_items: str, new_detailed_items: list[dict]):
     """
     Ferramenta inteligente para atualizar APENAS UMA refeição no plano, mantendo as outras intactas.
     
@@ -452,14 +531,14 @@ def update_single_meal_tool(user_id: int, day_of_week: str, meal_name: str, new_
                                          Cada dicionário deve ter chaves: 'food', 'quantity', 'calories'.
         auth_token (str): Token de autenticação.
     """
+    state = get_session_state(tool_context)
+    auth_token = state.get("auth_token")
+    user_id = state.get("user_id")
+
+    if not auth_token:
+        return "Erro: Token de autenticação ausente."
     
-    # Tratamento Robusto do Token
-    if auth_token:
-        clean_token = auth_token.strip()
-        if not clean_token.startswith("Bearer "):
-            clean_token = f"Bearer {clean_token}"
-    else:
-        return "Erro: Token de autenticação não fornecido."
+    clean_token = normalize_token(auth_token)
 
     # Cabeçalhos específicos para LEITURA (GET) - Sem Content-Type
     headers_get = {
